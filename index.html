@@ -539,7 +539,9 @@ const CARDIO = {
   cycle: ['Bike ride', '30 to 45 minutes, steady, or 6 × 2 minutes hard with 2 minutes easy'],
   run: ['Run', '20 to 30 minutes easy, or walk-run 1 minute each if you are new to running']
 };
-const cardioFor = p => (p.fitness === 'new' && p.cardio === 'run' ? ['Walk-run', '20 to 25 minutes: 1 minute jog, 2 minutes walk'] : CARDIO[p.cardio] || CARDIO.walk);
+const cardioList = p => (Array.isArray(p.cardio) ? p.cardio : [p.cardio || 'walk']).filter(k => CARDIO[k]);
+const cardioOne = (p, k) => (p.fitness === 'new' && k === 'run' ? ['Walk-run', '20 to 25 minutes: 1 minute jog, 2 minutes walk'] : CARDIO[k] || CARDIO.walk);
+const cardioFor = (p, date) => { const l = cardioList(p), k = l.length ? l[((dayNumber(date || '2026-01-01') % l.length) + l.length) % l.length] : 'walk'; return cardioOne(p, k).concat(k); };
 const finisherFor = (sid, p, date) => { const list = phaseOf(p, date).build ? FINISHERS.easy : FINISHERS[p.equipment] || FINISHERS.gym; return list[(dayNumber(date) + sid.charCodeAt(0)) % list.length]; };
 // Training phase: newcomers ramp in (2 weeks of 2 sets, light loads; no extra sets for 4 weeks); everyone backs off one set every 6th week so progress keeps coming.
 function phaseOf(p, date) {
@@ -785,10 +787,10 @@ function shopAmount(id, amt) {           // cooked weights become what you buy, 
   if (FOOD[id][1] === 'g') return { name: FOOD[id][0].replace(', raw', ''), text: w(amt) };
   return { name: FOOD[id][0], text: String(Math.round(amt)) };
 }
-function groceryFor(plans, people) {      // plans: meal plans for the week; returns aisles of { id, name, text }
+function groceryFor(plans, people) {      // items carry amt, the raw total, so swaps can show amounts      // plans: meal plans for the week; returns aisles of { id, name, text }
   const tot = {};
   plans.forEach(pl => pl.meals.forEach(m => m.items.forEach(([id, amt]) => { tot[id] = (tot[id] || 0) + amt * (people || 1); })));
-  return AISLE_NAME.map(([k, title]) => ({ k, title, items: Object.keys(tot).filter(id => aisleOf(id) === k).map(id => Object.assign({ id }, shopAmount(id, tot[id]))).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length);
+  return AISLE_NAME.map(([k, title]) => ({ k, title, items: Object.keys(tot).filter(id => aisleOf(id) === k).map(id => Object.assign({ id, amt: tot[id] }, shopAmount(id, tot[id]))).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length);
 }
 const shopStart = (today, shopDay, ahead) => { const back = (parseYmd(today).getDay() - shopDay + 7) % 7; return addDays(today, -back + (ahead ? 7 : 0)); };
 
@@ -818,7 +820,7 @@ function niceTicks(min, max, count) {
 /* ----- Apple Health export: scans the XML as it streams past and keeps only daily totals ----- */
 function healthScanner(cutoff) {
   const P = '<Record type="HK', QT = 'QuantityTypeIdentifier', CT = 'CategoryTypeIdentifierSleepAnalysis"';
-  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {};
+  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {}, works = {};
   const sleepCut = addDays(cutoff, -1);        // a night starts the evening before the day it counts for
   let carry = '', kept = 0;
   const attr = (tag, name) => { const k = tag.indexOf(' ' + name + '="'); if (k < 0) return ''; const a = k + name.length + 3, b = tag.indexOf('"', a); return b < 0 ? '' : tag.slice(a, b); };
@@ -873,6 +875,11 @@ function healthScanner(cutoff) {
       pos = end + 1;
     }
     pos = 0;
+    for (;;) { const i = buf.indexOf('<Workout ', pos); if (i < 0) break; const end = buf.indexOf('>', i); if (end < 0) break; const tag = buf.slice(i, end), st = attr(tag, 'startDate'), date = st.slice(0, 10);
+      if (date >= cutoff) { const ty = attr(tag, 'workoutActivityType').replace('HKWorkoutActivityType', ''), du = numOf(attr(tag, 'duration')), du2 = /h/.test(attr(tag, 'durationUnit')) ? du * 60 : /^s/.test(attr(tag, 'durationUnit')) ? du / 60 : du, en0 = numOf(attr(tag, 'totalEnergyBurned')), ce = buf.indexOf('</Workout>', end), si = buf.indexOf('<WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned"', end), stag = si > 0 && (ce < 0 || si < ce) ? buf.slice(si, buf.indexOf('>', si)) : '', en = isFinite(en0) ? en0 : stag ? numOf(attr(stag, 'sum')) * (/kj/i.test(attr(stag, 'unit')) ? 1 / KJ : 1) : NaN;
+        const key = st + ty; if (!(works[date] || (works[date] = {}))[key]) works[date][key] = { type: ty, min: isFinite(du2) ? Math.round(du2) : 0, kcal: isFinite(en) ? Math.round(isFinite(en0) && /kj/i.test(attr(tag, 'totalEnergyBurnedUnit')) ? en / KJ : en) : 0, at: st.slice(11, 16), src: srcOf(tag)[0] === 'W' ? 'watch' : 'other' }; kept++; }
+      pos = end + 1; }
+    pos = 0;
     for (;;) { const i = buf.indexOf('<ActivitySummary ', pos); if (i < 0) break; const end = buf.indexOf('>', i); if (end < 0) break; ring(buf.slice(i, end)); pos = end + 1; }
   }
   // Apple counts each minute once: the Watch wins where it has data and other sources only fill the gaps
@@ -907,6 +914,7 @@ function healthScanner(cutoff) {
     for (const d in rhr) if (rhr[d].v >= 30 && rhr[d].v <= 130) day(d).rhr = Math.round(rhr[d].v);
     for (const d in mass) if (mass[d].v >= 30 && mass[d].v <= 300) day(d).weightKg = +mass[d].v.toFixed(1);
     for (const d in fat) if (fat[d].v >= 3 && fat[d].v <= 60) day(d).bodyFat = +fat[d].v.toFixed(1);
+    for (const d in works) { const l = Object.keys(works[d]).sort().map(k => works[d][k]).filter(w => w.min >= 3); if (l.length) day(d).workouts = l; }
     for (const d in sleep) {
       if (d < cutoff) continue;
       const keys = Object.keys(sleep[d]), w = keys.filter(k => k[0] === 'W'), mins = Math.max.apply(null, (w.length ? w : keys).map(k => sleep[d][k]));
@@ -932,6 +940,7 @@ function weekStreak(p, days, today) {   // whole weeks in a row (Monday to Sunda
   for (let k = 1; k < 104; k++) { const a = addDays(mon, -7 * k); if (sessionsOver(days, a, addDays(a, 6)) >= need) n++; else break; }
   return n;
 }
+const WORKOUT_NAME = t => ({ TraditionalStrengthTraining: 'Strength training', FunctionalStrengthTraining: 'Functional strength', Swimming: 'Swim', Running: 'Run', Walking: 'Walk', Cycling: 'Ride', HighIntensityIntervalTraining: 'HIIT', Yoga: 'Yoga', Hiking: 'Hike', Elliptical: 'Elliptical', Rowing: 'Rowing', CoreTraining: 'Core', Pilates: 'Pilates', Dance: 'Dance', CrossTraining: 'Cross training' })[t] || t.replace(/([a-z])([A-Z])/g, '$1 $2');
 const doneList = d => (d && Array.isArray(d.sessions) ? d.sessions : (d && d.sessionDone ? (d.extraDone || []).concat(d.session || '') : (d && d.extraDone) || []));
 function sessionsOver(days, from, to) { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) n += doneList(days[d]).length; return n; }
 function latestOn(days, from, key, back) { for (let i = 0; i <= back; i++) { const d = addDays(from, -i), v = days[d] && days[d][key]; if (v > 0) return { date: d, v }; } return null; }
@@ -965,7 +974,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12b';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12c';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -981,7 +990,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const dateLabel = (s, o) => parseYmd(s).toLocaleDateString('en-AU', o);
 const val = (id, v) => (S.draft[id] != null ? S.draft[id] : (v == null ? '' : v));
 const normState = s => ({ prs: (s && s.prs) || {}, importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
-const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', cuisine: 'any', window: 'none', cardio: 'walk', foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
+const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', cuisine: 'any', window: 'none', cardio: ['walk'], foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], cardio: (Array.isArray(p.cardio) ? p.cardio : [p.cardio || 'walk']).filter(k => ['walk', 'swim', 'cycle', 'run'].includes(k)), shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
 
 function buildExample(today) {
   const wd = parseYmd(today).getDay();
@@ -1192,7 +1201,7 @@ function viewToday() {
     <h1 class="call">${esc(tp.type === 'train' ? (tp.done && doneList(d).length > 1 ? doneList(d).length + ' sessions' : SESSIONS[tp.sid].name) : 'Rest day')}</h1>
     ${sub}
     <div class="lights" role="group" aria-label="Readiness lights">${rd.lights.map(l => `<div class="light ${l.state}"><span class="lamp" aria-hidden="true"></span><span class="l-name">${l.label}</span><span class="l-note">${esc(l.note)}</span></div>`).join('')}</div>
-    <p class="verdict">${verdictText(rd, tp)}</p>${isExample() ? '' : `<p class="slab-sub" style="margin-top:4px"><button class="btn sm" data-action="go" data-to="plan">Plan, pace and in vs out</button></p>`}
+    <p class="verdict">${verdictText(rd, tp)}</p>
   </header>
   <div class="stack">
     <div class="tiles">
@@ -1251,7 +1260,7 @@ function trainCard(tp, p, d, t) {
     const nx = nextSession();
     const btn = d.restToday ? `<button class="btn" data-action="day-flag" data-k="restToday" data-v="0">Train after all</button>` : programOf(p).length ? `<button class="btn" data-action="day-flag" data-k="trainToday" data-v="1">Train today instead</button>` : '';
     return `<section class="card sheet" id="train"><div class="card-head"><h2>Rest day</h2><span class="meta">${nf.format(t.stepGoal)} steps</span></div>
-      <ul class="plain"><li><b>${esc(cardioFor(p)[0])}:</b> ${esc(cardioFor(p)[1])}.${p.cardio === 'walk' ? ' It counts toward your steps.' : ''}</li><li>Ten minutes of hip and shoulder mobility if you feel stiff.</li><li>Want extra? Twenty minutes of easy cardio or a ${esc(finisherFor('R', p, todayStr())[0].toLowerCase())} finisher, ${esc(finisherFor('R', p, todayStr())[1])}. Optional, and not eaten back.</li>${nx ? `<li>Next session: ${esc(nx.name)} on ${esc(nx.day)}.</li>` : ''}</ul>
+      <ul class="plain"><li><b>${esc(cardioFor(p, todayStr())[0])}:</b> ${esc(cardioFor(p, todayStr())[1])}.${cardioFor(p, todayStr())[2] === 'walk' ? ' It counts toward your steps.' : ''}${cardioList(p).length > 1 ? ' Or swap for: ' + esc(cardioList(p).filter(k => k !== cardioFor(p, todayStr())[2]).map(k => cardioOne(p, k)[0].toLowerCase()).join(', ')) + '.' : ''}</li><li>Ten minutes of hip and shoulder mobility if you feel stiff.</li><li>Want extra? Twenty minutes of easy cardio or a ${esc(finisherFor('R', p, todayStr())[0].toLowerCase())} finisher, ${esc(finisherFor('R', p, todayStr())[1])}. Optional, and not eaten back.</li>${nx ? `<li>Next session: ${esc(nx.name)} on ${esc(nx.day)}.</li>` : ''}</ul>
       ${btn ? `<div class="actions">${btn}</div>` : ''}</section>`;
   }
   const items = sessionItems(tp.sid, p, todayStr()), ph = phaseOf(p, todayStr()), sets = items.reduce((a, x) => a + x.sets, 0), st = stateView(), lifts = d.lifts || {}, dn = d.exDone || {};
@@ -1264,6 +1273,7 @@ function trainCard(tp, p, d, t) {
     return `<li class="row"><input type="checkbox" class="check" id="ex-${i}" data-change="ex-done" data-slot="${it.slot}"${dn[it.slot] || tp.done ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-${i}">${esc(it.name)}</label><a class="howto" href="https://www.youtube.com/results?search_query=${encodeURIComponent(it.name + ' exercise proper form')}" target="_blank" rel="noopener">▶ How to</a>${tp.done ? '' : `<button class="btn quiet sm exswap" data-action="ex-swap" data-slot="${it.slot}" aria-label="Swap ${esc(it.name)}">Swap</button>`}<div class="ex-dose">${dose}${it.extra ? ' · <b>+1 extra set</b>' : ''}</div>${it.timed ? '' : `<div class="ex-hint">${esc(hintFor(load && !(last && last.w > 0) ? Object.assign({}, it, { start: load + ' kg ' + KIND_TEXT[sl.kind] }) : it, last, p.equipment, p))}</div>`}${log}</div></li>`;
   }).join('');
   return `<section class="card sheet" id="train"><div class="card-head"><h2>${esc(SESSIONS[tp.sid].name)}</h2>${tp.done ? chip('good', 'Done') : `<span class="meta">about ${rnd(8 + sets * 2.6, 5)} min</span>`}</div>
+    ${(d.workouts || []).length ? `<ul class="done-list" aria-label="Apple Watch workouts">${d.workouts.map(w => `<li><span>${esc(WORKOUT_NAME(w.type))} · ${w.min} min${w.kcal ? ' · ' + fmtE(w.kcal) + ' ' + unit() : ''}</span>${chip('good', w.src === 'watch' ? 'Apple Watch' : 'Logged')}</li>`).join('')}</ul>` : ''}
     ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}${x && x.prs && x.prs.length ? ` <span class="pr">★ ${x.prs.length} PB</span>` : ''}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
     ${tp.done ? '' : `<div class="legend">Session type</div><div class="seg pick" role="radiogroup" aria-label="Session type">${Object.keys(SESSIONS).map(k => `<input type="radio" name="sesspick" id="sp-${k}" value="${k}" data-change="sesspick"${k === tp.sid ? ' checked' : ''}><label for="sp-${k}">${esc(SESSIONS[k].name)}${k === tp.rot ? ' ★' : ''}</label>`).join('')}</div><p class="note" style="margin:-4px 0 8px">★ is next in your rotation. Pick another type and the rotation waits for you.</p>`}
     <p class="note" style="margin-bottom:6px">${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log each set and tap ✓ to start the rest timer. When your best set hits the top of the rep range, the weight goes up next time.</p>
@@ -1311,15 +1321,18 @@ function localFoods(q) {
   const own = Object.keys(FOOD).filter(id => FOOD[id][1] === 'g' || FOOD[id][1] === 'ml').map(id => ({ n: FOOD[id][0], k: FOOD[id][2], p: FOOD[id][3], g: 100, src: 'plan' }));
   return GENERIC.concat(own).filter(f => f.n.toLowerCase().includes(q)).slice(0, 8);
 }
-async function searchOFF(q) {      // Open Food Facts: free, open database with Australian supermarket products
-  const u = 'https://au.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,serving_quantity';
-  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
-  return (j.products || []).map(x => ({ n: [x.brands && String(x.brands).split(',')[0], x.product_name].filter(Boolean).join(' '), k: +(x.nutriments && (x.nutriments['energy-kcal_100g'] || (x.nutriments['energy_100g'] ? x.nutriments['energy_100g'] / KJ : 0))) || 0, p: +(x.nutriments && x.nutriments.proteins_100g) || 0, g: Math.round(+x.serving_quantity) || 100, src: 'off' })).filter(x => x.n && x.k > 0).slice(0, 10);
+async function searchOFF(q0) {      // Open Food Facts: free, open database with Australian supermarket products
+  const title = q0.toLowerCase().replace(/(^|[\s'-])([a-z])/g, (m, a, b) => a + b.toUpperCase()), qs = [q0.toLowerCase(), title, q0].filter((x, i, a) => a.indexOf(x) === i);
+  const one = async q => { const r = await fetch('https://au.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,serving_quantity'); if (!r.ok) throw new Error('HTTP ' + r.status); return (await r.json()).products || []; };
+  const got = await Promise.allSettled(qs.map(one)); if (got.every(g => g.status === 'rejected')) throw got[0].reason;
+  const seen = {}, all = [];
+  got.forEach(g => { if (g.status === 'fulfilled') g.value.forEach(x => { const key = ((x.brands || '') + '|' + (x.product_name || '')).toLowerCase(); if (!seen[key]) { seen[key] = 1; all.push(x); } }); });
+  return all.map(x => ({ n: [x.brands && String(x.brands).split(',')[0], x.product_name].filter(Boolean).join(' '), k: +(x.nutriments && (x.nutriments['energy-kcal_100g'] || (x.nutriments['energy_100g'] ? x.nutriments['energy_100g'] / KJ : 0))) || 0, p: +(x.nutriments && x.nutriments.proteins_100g) || 0, g: Math.round(+x.serving_quantity) || 100, src: 'off' })).filter(x => x.n && x.k > 0).slice(0, 10);
 }
 const fxResults = () => { const q = S.draft['fx-q'] || ''; return (S.ui.fxOff && S.ui.fxOff.q === q ? S.ui.fxOff.list : []).concat(localFoods(q)); };
 function fxBox() {
   const pick = S.ui.fxPick, res = fxResults(), q = S.draft['fx-q'] || '';
-  return `<div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" placeholder="e.g. mandarin, Tim Tam, Chobani" value="${esc(q)}"></div>
+  return `<div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
     ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
     ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}`;
@@ -1343,8 +1356,8 @@ function eatCard(plan, d, m) {
       <div class="grid3">${field('fx-name', 'What', '', '', 'e.g. Lunch out', 'text')}${field('fx-k', 'Energy', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
       <div class="actions"><button class="btn primary" data-action="food-add">Add</button></div></details>
     ${ex.length ? `<ul class="extra-list">${ex.map((x, k) => `<li><span>${esc(x.n)}</span><span>${fmtE(x.k)} ${unit()} · ${x.p} g <button class="btn quiet sm" data-action="food-del" data-k="${k}" aria-label="Remove ${esc(x.n)}">✕</button></span></li>`).join('')}</ul>` : ''}
-    <p class="remain">Eaten ${fmtE(ek)} of ${fmtE(m.kcal)} ${unit()} · protein ${epr} of ${m.p} g</p>${advice ? `<p class="note">${esc(advice)}</p>` : ''}`;
-  return `<section class="card sheet" id="eat"><div class="card-head"><h2>Eat</h2><span class="meta">${fmtE(plan.total.kcal)} ${unit()} · ${plan.total.p} g protein</span></div>
+    <p class="remain">${left >= 0 ? fmtE(left) + ' ' + unit() + ' left today' : fmtE(-left) + ' ' + unit() + ' over today'} · ${m.p - epr > 0 ? (m.p - epr) + ' g protein left' : 'protein done'}</p>${advice ? `<p class="note">${esc(advice)}</p>` : ''}`;
+  return `<section class="card sheet" id="eat"><div class="card-head"><h2>Eat</h2><span class="meta">${left >= 0 ? fmtE(left) + ' ' + unit() + ' left' : fmtE(-left) + ' over'} · ${Math.max(0, m.p - epr)} g protein left</span></div>
     <ul class="rows">${rows}</ul>
     ${addCard}
     <p class="note" style="margin-top:10px">${prof().window && prof().window !== 'none' ? 'Eating window ' + hm(WINDOWS[prof().window][0]) + ' to ' + hm(WINDOWS[prof().window][1]) + '. Water, black coffee and tea are fine outside it. ' : ''}${prof().carbs === 'lower' ? 'Lower carb: use the swaps to trade bread, rice or fruit for the other options and extra vegetables. ' : ''}Target ${fmtE(m.kcal)} ${unit()}: protein ${m.p} g, carbs ${m.c} g, fat ${m.f} g. Weights are raw unless the label says cooked. Salt, spices, soy sauce and lemon are free. No recipe uses pork.</p></section>`;
@@ -1540,7 +1553,7 @@ function viewProfile() {
         <tr><td>Goal weight</td><td>${sp.goalWeightKg ? sp.goalWeightKg + ' kg' : 'Suggested'}</td></tr>
         <tr><td>Training days</td><td>${esc(DAY_ORDER.filter(o => sp.trainDays.includes(o[0])).map(o => o[1]).join(', '))}</td></tr>
         <tr><td>Fitness · experience</td><td>${{ new: 'Just starting', some: 'Somewhat active', fit: 'Fit' }[sp.fitness || 'some']} · ${sp.level === 'beginner' ? 'under a year' : 'a year or more'}</td></tr>
-        <tr><td>Equipment · cardio</td><td>${{ gym: 'Full gym', db: 'Dumbbells', bw: 'Bodyweight', band: 'Resistance bands' }[sp.equipment]} · ${{ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' }[sp.cardio || 'walk']}</td></tr>
+        <tr><td>Equipment · cardio</td><td>${{ gym: 'Full gym', db: 'Dumbbells', bw: 'Bodyweight', band: 'Resistance bands' }[sp.equipment]} · ${cardioList(sp).map(k => ({ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' })[k]).join(', ')}</td></tr>
         <tr><td>Food</td><td>${{ any: 'Everything', pesc: 'Pescatarian', veg: 'Vegetarian', vegan: 'Vegan' }[sp.diet]}, ${sp.carbs || 'moderate'} carb${sp.window && sp.window !== 'none' ? ', ' + sp.window + ' h fast' : ''}${(sp.avoid || []).length ? ', no ' + esc(sp.avoid.map(k => AVOID_NAME[k].toLowerCase()).join(', ')) : ''}</td></tr>
         <tr><td>Groceries</td><td>${DN[sp.shopDay == null ? 6 : sp.shopDay]}s, for ${sp.people || 1}</td></tr></tbody></table></details></section>`;
   const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['plan', 'Plan & pace'], ['setup-summary', 'Details'], ['your-numbers', 'Energy'], ['health-import', 'Health import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
@@ -1562,7 +1575,7 @@ function viewProfile() {
       ${seg('Equipment', 'equipment', 'equipment', 'gym', [['gym', 'Full gym'], ['db', 'Dumbbells at home'], ['band', 'Resistance bands'], ['bw', 'Bodyweight only']])}
       ${seg('Fitness right now', 'fitness', 'fitness', 'some', [['new', 'Out of shape or just starting'], ['some', 'Somewhat active'], ['fit', 'Fit and training']])}
       <p class="note" style="margin-top:-10px">Out of shape: two easing-in weeks with light weights and walks, then the full plan. Every plan adds weight as you hit the top of the rep range, with a lighter deload week every sixth week.</p>
-      ${seg('Cardio you enjoy', 'cardio', 'cardio', 'walk', [['walk', 'Walking'], ['swim', 'Swimming'], ['cycle', 'Cycling'], ['run', 'Running']])}
+      <div class="fset"><span class="legend" id="lg-cardio">Cardio you enjoy, pick any</span><div class="seg" role="group" aria-labelledby="lg-cardio">${[['walk', 'Walking'], ['swim', 'Swimming'], ['cycle', 'Cycling'], ['run', 'Running']].map(o => `<input type="checkbox" id="cardio-${o[0]}" value="${o[0]}" data-change="cardio"${(S.draft.cardio || (sp ? cardioList(sp) : ['walk'])).includes(o[0]) ? ' checked' : ''}><label for="cardio-${o[0]}">${o[1]}</label>`).join('')}</div><p class="note">Rest days rotate through the ones you pick.</p></div>
       ${seg('Extra sets', 'extrasets', 'extraSets', 0, [['0', 'Standard'], ['1', '+1 on the big lifts'], ['2', '+1 on everything']])}
       ${seg('Lifting experience', 'level', 'level', 'beginner', [['beginner', 'Under a year'], ['intermediate', 'A year or more']])}
       ${seg('Favourite cuisine for lunch and dinner', 'cuisine', 'cuisine', 'any', [['any', 'Mix it up'], ['asian', 'Asian (Thai, Viet, Indonesian, Korean, Japanese, Indian)'], ['med', 'Mediterranean'], ['western', 'Western']])}
@@ -1614,7 +1627,7 @@ function backupCard() {
 function importCard() {
   const li = S.state.lastImport, imp = S.imp;
   return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Health import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
-    <p class="note">Brings in up to two years of steps, Move, exercise minutes, sleep, resting heart rate and weight from an Apple Health export. The file is read on this phone and never uploaded. Only the daily totals are saved.</p>
+    <p class="note">Also brings in Apple Watch workouts (strength, swim, run, ride and others), shown on that day. Brings in up to two years of steps, Move, exercise minutes, sleep, resting heart rate and weight from an Apple Health export. The file is read on this phone and never uploaded. Only the daily totals are saved.</p>
     <ol class="steps"><li>In the Health app, tap your picture at the top right.</li><li>Tap Export All Health Data, then Export. A long history takes a few minutes.</li><li>Choose Save to Files.</li><li>Come back here, tap Import and pick export.zip.</li></ol>
     <div class="fset" style="margin-top:14px"><span class="legend" id="lg-imprange">How far back</span><div class="seg" role="radiogroup" aria-labelledby="lg-imprange">${radio('imprange', '3m', '3 months', S.draft.imprange || '2y')}${radio('imprange', '1y', '1 year', S.draft.imprange || '2y')}${radio('imprange', '2y', '2 years', S.draft.imprange || '2y')}</div></div>
     ${imp.busy ? `<div class="meter" role="progressbar" aria-label="Reading the export" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${imp.pct}"><i id="imp-bar" style="width:${imp.pct}%"></i></div><div class="actions"><button class="btn" data-action="health-stop">Stop</button></div>` : `<div class="actions"><button class="btn primary" data-action="health-pick">Import export.zip</button></div>`}
@@ -1653,7 +1666,7 @@ function viewGrocery() {
   <div class="stack">
     <div class="fset"><div class="seg" role="radiogroup" aria-label="Which week">${radio('grocweek', 'this', 'Since ' + esc(dateLabel(shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, false), { weekday: 'short', day: 'numeric' })), ahead ? 'next' : 'this')}${radio('grocweek', 'next', 'Next shop, ' + esc(dateLabel(shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, true), { weekday: 'short', day: 'numeric' })), ahead ? 'next' : 'this')}</div></div>
     ${S.ui.onboard ? `<section class="card"><p>Shop for this list, then you are set. Your first session and meals are on Today.</p><div class="actions"><button class="btn primary" data-action="onboard-done">Start today</button></div></section>` : ''}
-    <section class="card groc">${g.list.map(a => `<h3>${a.title}</h3>${a.items.map(it => `<label class="row${st[it.id] ? ' got' : ''}"><input type="checkbox" data-change="groc" data-id="${it.id}" data-week="${g.start}"${st[it.id] ? ' checked' : ''}><span class="nm">${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}</span><span class="amt">${esc(it.text)}</span>${groceryAlts(it.id).length > 1 ? `<button class="btn quiet sw" data-action="groc-swap" data-id="${it.id}" aria-label="Swap ${esc(it.name)}">Swap</button>` : ''}</label>`).join('')}`).join('')}
+    <section class="card groc">${g.list.map(a => `<h3>${a.title}</h3>${a.items.map(it => `<label class="row${st[it.id] ? ' got' : ''}"><input type="checkbox" data-change="groc" data-id="${it.id}" data-week="${g.start}"${st[it.id] ? ' checked' : ''}><span class="nm">${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}</span><span class="amt">${esc(it.text)}</span>${groceryAlts(it.id).length > 1 ? `<button class="btn quiet sw" data-action="groc-swap" data-id="${it.id}" aria-label="Swap ${esc(it.name)}">${S.ui.gswap === it.id ? 'Close' : 'Swap'}</button>` : ''}</label>${S.ui.gswap === it.id ? `<div class="quick" style="margin:0 0 8px 34px">${groceryAlts(it.id).filter(a => a !== it.id).map(a => { const conv = swapItem([it.id, it.amt], a), sh = shopAmount(a, conv[1]); return `<button class="btn" data-action="groc-to" data-id="${it.id}" data-to="${a}">${a === groceryOrig(it.id) ? 'Back to ' : 'Change to '}${esc(sh.name)}, ${esc(sh.text)}</button>`; }).join('')}</div>` : ''}`).join('')}`).join('')}
       <div class="actions" style="margin-top:14px"><button class="btn primary" data-action="groc-share">Share list</button>${got ? '<button class="btn quiet" data-action="groc-clear">Untick all</button>' : ''}</div></section>
     <p class="fine">Amounts cover every planned meal for the week at your portions, rounded up to what shops sell. Cooked rice and quinoa are listed as dry weight. ${skip.length ? 'Leaving out ' + esc(skip.join(', ')) + '. ' : ''}Tap Swap on any item to trade it for an alternative: your meals change to match. Swap a meal on Today and the list follows too. Change foods, shopping day or people in Profile.${ex ? ' This is the example plan until you set up.' : ''}</p>
   </div>`;
@@ -1799,10 +1812,10 @@ const saveChat = c => { try { localStorage.setItem(CHAT_KEY, JSON.stringify(c.sl
 let coachBusy = false, coachUndo = null;
 const PROFILE_EDIT = { name: 'string', weightKg: [35, 250], goalWeightKg: [35, 250], bodyFat: [4, 60], goal: ['loss', 'recomp'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], lifestyle: ['desk', 'mixed', 'active'],
   trainDays: 'days', equipment: ['gym', 'db', 'band', 'bw'], level: ['beginner', 'intermediate'], fitness: ['new', 'some', 'fit'], extraSets: [0, 1, 2], diet: ['any', 'pesc', 'veg', 'vegan'], carbs: ['moderate', 'higher', 'lower'], cuisine: ['any', 'asian', 'med', 'western'],
-  window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], avoid: 'avoid', shopDay: [0, 1, 2, 3, 4, 5, 6], people: [1, 2, 3, 4], energyUnit: ['kcal', 'kJ'] };
+  window: ['none', '12', '14', '16'], cardio: 'cardio', avoid: 'avoid', shopDay: [0, 1, 2, 3, 4, 5, 6], people: [1, 2, 3, 4], energyUnit: ['kcal', 'kJ'] };
 const COACH_TOOL = { name: 'apply_changes', description: 'Change the user\'s Recomp Daily settings or today\'s plan. Only call when the user asks for a change or clearly states a lasting preference. Include only fields that change.',
   input_schema: { type: 'object', properties: {
-    profile: { type: 'object', description: 'Profile fields to set. trainDays: weekday numbers 0=Sun..6=Sat. avoid: any of ' + Object.keys(AVOID).join(', ') + '.', properties: { name: { type: 'string' }, weightKg: { type: 'number' }, goalWeightKg: { type: 'number' }, bodyFat: { type: 'number' }, goal: { enum: ['loss', 'recomp'] }, pace: { enum: ['easy', 'steady', 'fast', 'faster', 'max'] }, lifestyle: { enum: ['desk', 'mixed', 'active'] }, trainDays: { type: 'array', items: { type: 'integer' } }, equipment: { enum: ['gym', 'db', 'band', 'bw'] }, level: { enum: ['beginner', 'intermediate'] }, fitness: { enum: ['new', 'some', 'fit'] }, extraSets: { enum: [0, 1, 2] }, diet: { enum: ['any', 'pesc', 'veg', 'vegan'] }, carbs: { enum: ['moderate', 'higher', 'lower'] }, cuisine: { enum: ['any', 'asian', 'med', 'western'] }, window: { enum: ['none', '12', '14', '16'] }, cardio: { enum: ['walk', 'swim', 'cycle', 'run'] }, avoid: { type: 'array', items: { type: 'string' } }, shopDay: { type: 'integer' }, people: { type: 'integer' }, energyUnit: { enum: ['kcal', 'kJ'] } } },
+    profile: { type: 'object', description: 'Profile fields to set. trainDays: weekday numbers 0=Sun..6=Sat. avoid: any of ' + Object.keys(AVOID).join(', ') + '.', properties: { name: { type: 'string' }, weightKg: { type: 'number' }, goalWeightKg: { type: 'number' }, bodyFat: { type: 'number' }, goal: { enum: ['loss', 'recomp'] }, pace: { enum: ['easy', 'steady', 'fast', 'faster', 'max'] }, lifestyle: { enum: ['desk', 'mixed', 'active'] }, trainDays: { type: 'array', items: { type: 'integer' } }, equipment: { enum: ['gym', 'db', 'band', 'bw'] }, level: { enum: ['beginner', 'intermediate'] }, fitness: { enum: ['new', 'some', 'fit'] }, extraSets: { enum: [0, 1, 2] }, diet: { enum: ['any', 'pesc', 'veg', 'vegan'] }, carbs: { enum: ['moderate', 'higher', 'lower'] }, cuisine: { enum: ['any', 'asian', 'med', 'western'] }, window: { enum: ['none', '12', '14', '16'] }, cardio: { type: 'array', items: { enum: ['walk', 'swim', 'cycle', 'run'] } }, avoid: { type: 'array', items: { type: 'string' } }, shopDay: { type: 'integer' }, people: { type: 'integer' }, energyUnit: { enum: ['kcal', 'kJ'] } } },
     foodSwap: { type: 'object', description: 'Map of food id to replacement food id for meals and groceries, e.g. {"chicken":"tofu"}. Use null to undo a swap. Food ids: ' + Object.keys(FOOD).join(', ') },
     today: { type: 'object', properties: { sessionPick: { enum: Object.keys(SESSIONS).concat([null]) }, restToday: { type: 'boolean' }, trainToday: { type: 'boolean' } } },
     kcalAdjust: { type: 'number', description: 'Change to the daily energy target in kcal, between -300 and 300. The app never goes below its safety floor.' } } } };
@@ -1823,6 +1836,7 @@ function applyCoach(ch) {
     if (!rule) return;
     if (rule === 'string') { if (typeof v === 'string') { np[k] = v.trim().slice(0, 30); done.push('name'); } return; }
     if (rule === 'days') { if (Array.isArray(v)) { const ds = v.filter(x => Number.isInteger(x) && x >= 0 && x <= 6).filter((x, i, a) => a.indexOf(x) === i); if (ds.length >= 2) { np.trainDays = ds; done.push('training days'); } } return; }
+    if (rule === 'cardio') { if (Array.isArray(v)) { const c = v.filter(x => CARDIO[x]); if (c.length) { np.cardio = c; done.push('cardio'); } } return; }
     if (rule === 'avoid') { if (Array.isArray(v)) { np.avoid = v.filter(x => AVOID[x]); done.push('foods left out'); } return; }
     if (Array.isArray(rule) && typeof rule[0] === 'number' && rule.length === 2 && typeof v === 'number') { if (v >= rule[0] && v <= rule[1]) { np[k] = Math.round(v * 10) / 10; done.push(k.replace(/Kg$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()); } return; }
     if (Array.isArray(rule) && rule.includes(v)) { np[k] = v; if (k === 'pace') np.paceSince = todayStr(); done.push(k.replace(/([A-Z])/g, ' $1').toLowerCase()); }
@@ -1929,7 +1943,7 @@ function saveProfile() {
   if (gw != null && gw < 18.5 * Math.pow(h / 100, 2)) return fail('That goal is below a healthy weight for your height (BMI 18.5). Pick ' + Math.ceil(18.5 * Math.pow(h / 100, 2)) + ' kg or more.', 'pf-goalw');
   if (td.length < 2) return fail('Pick at least two training days. Lifting is what tells your body to keep muscle while fat comes off.', 'td-1');
   const old = S.profile, now = Date.now(), goal = q('goal') || 'loss';
-  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: q('cardio') || 'walk', foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
+  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
     kcalAdjust: old && old.goal === goal ? old.kcalAdjust || 0 : 0, lastAdjust: old && old.goal === goal ? old.lastAdjust || null : null, createdAt: old ? old.createdAt || now : now, updatedAt: now };
   if (old && programOf(old).join() !== programOf(np).join()) { S.state = Object.assign({}, S.state, { pointer: 0 }); persistState(); }
   const before = old ? targetsOf(old, S.days, todayStr()) : null;
@@ -2091,7 +2105,7 @@ async function healthText(file) {
   return { stream: raw.pipeThrough(new TextDecoderStream()), size: best.usize || best.csize * 12 };
 }
 const IMP_DAYS = { '3m': 90, '1y': 365, '2y': 730 };
-const IMPORT_FIELDS = [['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
+const IMPORT_FIELDS = [['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
 async function importHealth(file) {
   if (guard() || S.imp.busy || !file) return;
   const imp = S.imp, today = todayStr(), scan = healthScanner(addDays(today, -(IMP_DAYS[S.draft.imprange] || 730)));
@@ -2114,7 +2128,7 @@ async function importHealth(file) {
     const found = scan.finish().days, dates = Object.keys(found).filter(d => d <= today).sort(), next = Object.assign({}, S.days), changed = [], counts = {}, now = Date.now();
     dates.forEach(date => {
       const patch = found[date], cur = S.days[date] || {}; let diff = false;
-      Object.keys(patch).forEach(k => { counts[k] = (counts[k] || 0) + 1; if (cur[k] !== patch[k]) diff = true; });
+      Object.keys(patch).forEach(k => { counts[k] = (counts[k] || 0) + 1; if (JSON.stringify(cur[k]) !== JSON.stringify(patch[k])) diff = true; });
       if (diff) { next[date] = Object.assign({ date }, cur, patch, { date, updatedAt: now }); changed.push(date); }
     });
     if (!dates.length) { imp.err = true; imp.note = 'No steps, sleep or other activity from that period was found in that file.'; }
@@ -2153,7 +2167,7 @@ function tidy(v, depth) {                // plain data only, so a restored file 
   Object.keys(v).slice(0, 400).forEach(k => { if (/^[^<>"'&]{1,60}$/.test(k) && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = tidy(v[k], depth - 1); });
   return o;
 }
-const PICKS = { cuisine: ['any', 'asian', 'med', 'western'], carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw', 'band'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
+const PICKS = { cuisine: ['any', 'asian', 'med', 'western'], carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw', 'band'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
 function backupProfile(raw) {
   const p = normProfile(tidy(raw, 3)), ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
   if (!p || !ok(p.age, 18, 100) || !ok(p.heightCm, 130, 220) || !ok(p.weightKg, 35, 250)) return null;
@@ -2228,7 +2242,11 @@ const actions = {
   'groc-clear': () => { S.state = Object.assign({}, S.state, { grocery: null }); if (!isExample()) persistState(); render(); },
   'ex-swap': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, sw = Object.assign({}, d.exSwap), lifts = Object.assign({}, d.lifts); sw[el.dataset.slot] = (sw[el.dataset.slot] || 0) + 1; delete lifts[el.dataset.slot]; saveDay(today, { exSwap: sw, lifts }); },
   another: () => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}; if (!d.sessionDone) return; saveDay(today, { sessions: doneList(d), sessionDone: false, sessionPick: null, trainToday: true, restToday: false, exDone: {}, lifts: {}, exSwap: {} }); toast('Next session in your rotation is up.'); },
-  'groc-swap': el => { if (guard()) return; const id = el.dataset.id, o = groceryOrig(id), opts = groceryAlts(id), next = opts[(opts.indexOf(id) + 1) % opts.length], fs = Object.assign({}, S.profile.foodSwap);
+  'groc-to': el => { if (guard()) return; const id = el.dataset.id, o = groceryOrig(id), next = el.dataset.to, fs = Object.assign({}, S.profile.foodSwap);
+    Object.keys(fs).forEach(k => { if (fs[k] === id) delete fs[k]; }); if (next !== o) fs[o] = next; S.ui.gswap = null;
+    S.profile = Object.assign({}, S.profile, { foodSwap: fs, updatedAt: Date.now() }); persistProfile(); toast(next === o ? 'Back to ' + FOOD[o][0] + '.' : FOOD[o][0] + ' changed to ' + FOOD[next][0] + ' in your meals.'); render(); },
+  'groc-swap': el => { S.ui.gswap = S.ui.gswap === el.dataset.id ? null : el.dataset.id; render(); },
+  'groc-swap-old': el => { if (guard()) return; const id = el.dataset.id, o = groceryOrig(id), opts = groceryAlts(id), next = opts[(opts.indexOf(id) + 1) % opts.length], fs = Object.assign({}, S.profile.foodSwap);
     Object.keys(fs).forEach(k => { if (fs[k] === id) delete fs[k]; }); if (next !== o) fs[o] = next;
     S.profile = Object.assign({}, S.profile, { foodSwap: fs, updatedAt: Date.now() }); persistProfile(); toast(next === o ? 'Back to ' + FOOD[o][0] + '.' : FOOD[o][0] + ' swapped for ' + FOOD[next][0] + ' in your meals.'); render(); },
   'set-done': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, all = Object.assign({}, d.sets), slot = el.dataset.slot, k = +el.dataset.k, list = (all[slot] || []).slice();
@@ -2267,6 +2285,7 @@ const actions = {
 };
 const changes = {
   radio: el => { S.draft[el.name] = el.value; if (el.name === 'ringday' || el.name === 'cmp' || el.name === 'grocweek') render(); },
+  cardio: () => { S.draft.cardio = Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value); },
   avoid: () => { S.draft.avoid = Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value); },
   groc: el => { const g = S.state.grocery && S.state.grocery.week === el.dataset.week ? Object.assign({}, S.state.grocery.got) : {}; if (el.checked) g[el.dataset.id] = true; else delete g[el.dataset.id];
     S.state = Object.assign({}, S.state, { grocery: { week: el.dataset.week, got: g } }); if (!isExample()) persistState(); const row = el.closest('.row'); if (row) row.classList.toggle('got', el.checked); },
