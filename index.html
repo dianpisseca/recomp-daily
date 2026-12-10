@@ -141,6 +141,29 @@ details.card[open]>summary{margin-bottom:14px}
 .recipe .macro{font-size:13px;margin-top:6px}
 .recipe .alt{display:block;font-size:12.5px;color:var(--ink-3);margin-top:1px}
 .recipe .alt b{font-weight:600;color:var(--neon2,var(--accent))}
+.sets{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.setrow{display:grid;grid-template-columns:44px 1fr 1fr 48px;gap:6px;align-items:center}
+.setrow.nokg{grid-template-columns:44px 1fr 48px}
+.setrow .n{font-size:12px;font-weight:700;color:var(--ink-3);text-transform:uppercase;letter-spacing:.05em}
+.setrow .input{min-height:40px;padding:6px 8px}
+.setrow .ok{min-height:40px;padding:0;font-size:18px}
+.setrow.done .ok{background:var(--good);border-color:var(--good);color:#04140c}
+.timer{position:absolute;left:12px;right:12px;bottom:calc(66px + env(safe-area-inset-bottom,0px));z-index:6;display:flex;align-items:center;gap:12px;padding:10px 14px;background:#1A0F2C;border:1px solid var(--neon2,var(--accent));box-shadow:0 0 18px rgba(34,211,238,.35)}
+.timer b{font:700 26px/1 var(--display);font-variant-numeric:tabular-nums;min-width:70px}
+.timer span{flex:1;font-size:13px;color:var(--ink-2)}
+.timer.go{border-color:var(--good)}
+.pr{color:var(--warn);font-weight:700}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.quick .btn{min-height:34px;padding:5px 12px;font-size:12.5px;text-transform:none;letter-spacing:0}
+.extra-list li{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.remain{font-weight:700;margin-top:8px}
+.chat{display:flex;flex-direction:column;gap:10px}
+.msg{padding:10px 12px;border:1px solid var(--line-2);max-width:90%;white-space:pre-wrap;font-size:15px}
+.msg.me{align-self:flex-end;background:var(--accent-soft);border-color:var(--accent)}
+.msg.ai{align-self:flex-start;background:var(--surface)}
+.msg .chg{display:block;margin-top:8px;font-size:12.5px;color:var(--good)}
+.chatbox{display:flex;gap:8px;margin-top:10px}
+.chatbox .input{flex:1}
 .jump{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;-webkit-overflow-scrolling:touch}
 .jump .btn{flex:none;min-height:36px;padding:6px 14px;font-size:12.5px}
 .hello{font:700 20px/1.1 var(--display);letter-spacing:.04em;text-transform:uppercase;color:var(--neon2,var(--slab-ink))}
@@ -240,7 +263,7 @@ table.kv td:last-child{font-weight:600}
 .how>summary{font-size:13px;font-weight:600;color:var(--accent);padding:6px 0}
 .how p{font-size:14px;color:var(--ink-2);margin-top:6px}
 
-.nav{flex:none;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--surface);border-top:1px solid var(--line)}
+.nav{flex:none;display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--surface);border-top:1px solid var(--line)}
 .nav a{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:56px;padding:9px 4px 10px;color:var(--ink-3);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;text-decoration:none}
 .nav a[aria-current="page"]{color:var(--ink)}
 .nav a[aria-current="page"] svg{color:var(--accent)}
@@ -305,9 +328,11 @@ body{background:radial-gradient(120% 60% at 100% 0%,#1D0B2E 0%,transparent 60%),
     <a href="#today" data-tab="today"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.6" fill="currentColor" stroke="none"/></svg><span>Today</span></a>
     <a href="#week" data-tab="week"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Week</span></a>
     <a href="#progress" data-tab="progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/></svg><span>Progress</span></a>
+    <a href="#coach" data-tab="coach"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/></svg><span>Coach</span></a>
     <a href="#profile" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5"/></svg><span>Profile</span></a>
   </nav>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div class="timer" id="timer" role="timer" aria-live="polite" hidden><b id="timer-t">2:00</b><span id="timer-s">Rest</span><button class="btn quiet sm" data-action="timer-add">+30 s</button><button class="btn sm" data-action="timer-stop">Skip</button></div>
   <input type="file" id="scan-file" accept="image/*" multiple hidden>
   <input type="file" id="health-file" accept=".zip,.xml,application/zip,application/xml,text/xml" hidden>
   <input type="file" id="backup-file" accept=".json,application/json" hidden>
@@ -880,6 +905,15 @@ function avgOver(days, from, to, key) {
   for (let d = from; d <= to; d = addDays(d, 1)) { const v = days[d] && days[d][key]; if (v > 0) { sum += v; n++; } }
   return { v: n ? sum / n : null, n };
 }
+const e1rm = (w, r) => (w > 0 && r > 0 ? w * (1 + r / 30) : 0);
+function weekStreak(p, days, today) {   // whole weeks in a row (Monday to Sunday) with every planned session done
+  const need = (p.trainDays || []).length; if (!need) return 0;
+  const mon = addDays(today, -((parseYmd(today).getDay() + 6) % 7));
+  let n = 0;
+  if (sessionsOver(days, mon, today) >= need) n++;
+  for (let k = 1; k < 104; k++) { const a = addDays(mon, -7 * k); if (sessionsOver(days, a, addDays(a, 6)) >= need) n++; else break; }
+  return n;
+}
 const doneList = d => (d && Array.isArray(d.sessions) ? d.sessions : (d && d.sessionDone ? (d.extraDone || []).concat(d.session || '') : (d && d.extraDone) || []));
 function sessionsOver(days, from, to) { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) n += doneList(days[d]).length; return n; }
 function latestOn(days, from, key, back) { for (let i = 0; i <= back; i++) { const d = addDays(from, -i), v = days[d] && days[d][key]; if (v > 0) return { date: d, v }; } return null; }
@@ -913,7 +947,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.11f';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -928,7 +962,7 @@ const clean = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateLabel = (s, o) => parseYmd(s).toLocaleDateString('en-AU', o);
 const val = (id, v) => (S.draft[id] != null ? S.draft[id] : (v == null ? '' : v));
-const normState = s => ({ importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
+const normState = s => ({ prs: (s && s.prs) || {}, importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
 const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', window: 'none', cardio: 'walk', foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
 
 function buildExample(today) {
@@ -1206,13 +1240,14 @@ function trainCard(tp, p, d, t) {
     const opts = exOptions(it.slot, p), si = ((d.exSwap || {})[it.slot] || 0) % opts.length; if (si) it = Object.assign({}, it, { name: opts[si], timed: /\d+ (s|m)\b/.test(opts[si]) });
     const last = si ? null : st.lifts[it.slot + ':' + p.equipment], cur = lifts[it.slot] || {}, sl = si || it.timed ? null : startLoad(it.slot, p, Math.min(t.w, t.refW * 1.1)), load = si || it.timed ? null : nextLoad(it, last, sl, p.equipment);
     const dose = (it.timed ? it.sets + ' rounds' : it.sets + ' × ' + it.range[0] + '–' + it.range[1]) + (load ? ' · <b>' + load + ' kg</b>' + (sl ? ' ' + KIND_TEXT[sl.kind] : '') : '') + ' · rest ' + (i < 2 ? '2 to 3 min' : '60 to 90 s');
-    const log = it.timed || tp.done ? '' : `<div class="ex-log"><span class="legend">Top set</span>${p.equipment === 'bw' || p.equipment === 'band' ? '' : `<input class="input mini" id="w-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="w" inputmode="decimal" autocomplete="off" placeholder="${load || 'kg'}" aria-label="${esc(it.name)}, weight in kg" value="${cur.w || ''}">`}<input class="input mini" id="r-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="r" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="${esc(it.name)}, reps" value="${cur.r || ''}"></div>`;
+    const sets = ((d.sets || {})[it.slot]) || [], nokg = p.equipment === 'bw' || p.equipment === 'band' || it.timed;
+    const log = tp.done ? '' : `<div class="sets">${Array.from({ length: it.sets }, (_, k) => { const sv = sets[k] || {}; return `<div class="setrow${nokg ? ' nokg' : ''}${sv.done ? ' done' : ''}"><span class="n">${it.timed ? 'Rd' : 'Set'} ${k + 1}</span>${nokg ? '' : `<input class="input" id="sw-${it.slot}-${k}" data-change="setv" data-slot="${it.slot}" data-k="${k}" data-f="w" inputmode="decimal" autocomplete="off" placeholder="${load || 'kg'} kg" aria-label="${esc(it.name)} set ${k + 1} kg" value="${sv.w || ''}">`}${it.timed ? '<span class="note">' + esc(it.name.split(',').pop().trim()) + '</span>' : `<input class="input" id="sr-${it.slot}-${k}" data-change="setv" data-slot="${it.slot}" data-k="${k}" data-f="r" inputmode="numeric" autocomplete="off" placeholder="${it.range[0]}–${it.range[1]} reps" aria-label="${esc(it.name)} set ${k + 1} reps" value="${sv.r || ''}">`}<button class="btn ok" data-action="set-done" data-slot="${it.slot}" data-k="${k}" data-n="${it.sets}" data-rest="${i < 2 ? 150 : 75}" aria-label="Set ${k + 1} done">✓</button></div>`; }).join('')}</div>`;
     return `<li class="row"><input type="checkbox" class="check" id="ex-${i}" data-change="ex-done" data-slot="${it.slot}"${dn[it.slot] || tp.done ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-${i}">${esc(it.name)}</label><a class="howto" href="https://www.youtube.com/results?search_query=${encodeURIComponent(it.name + ' exercise proper form')}" target="_blank" rel="noopener">▶ How to</a>${tp.done ? '' : `<button class="btn quiet sm exswap" data-action="ex-swap" data-slot="${it.slot}" aria-label="Swap ${esc(it.name)}">Swap</button>`}<div class="ex-dose">${dose}${it.extra ? ' · <b>+1 extra set</b>' : ''}</div>${it.timed ? '' : `<div class="ex-hint">${esc(hintFor(load && !(last && last.w > 0) ? Object.assign({}, it, { start: load + ' kg ' + KIND_TEXT[sl.kind] }) : it, last, p.equipment, p))}</div>`}${log}</div></li>`;
   }).join('');
   return `<section class="card sheet" id="train"><div class="card-head"><h2>${esc(SESSIONS[tp.sid].name)}</h2>${tp.done ? chip('good', 'Done') : `<span class="meta">about ${rnd(8 + sets * 2.6, 5)} min</span>`}</div>
-    ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
+    ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}${x && x.prs && x.prs.length ? ` <span class="pr">★ ${x.prs.length} PB</span>` : ''}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
     ${tp.done ? '' : `<div class="legend">Session type</div><div class="seg pick" role="radiogroup" aria-label="Session type">${Object.keys(SESSIONS).map(k => `<input type="radio" name="sesspick" id="sp-${k}" value="${k}" data-change="sesspick"${k === tp.sid ? ' checked' : ''}><label for="sp-${k}">${esc(SESSIONS[k].name)}${k === tp.rot ? ' ★' : ''}</label>`).join('')}</div><p class="note" style="margin:-4px 0 8px">★ is next in your rotation. Pick another type and the rotation waits for you.</p>`}
-    <p class="note" style="margin-bottom:6px">${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log your top set: when you hit the top of the rep range the app moves the weight up.</p>
+    <p class="note" style="margin-bottom:6px">${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log each set and tap ✓ to start the rest timer. When your best set hits the top of the rep range, the weight goes up next time.</p>
     <ul class="rows">${rows}</ul>
     ${(() => { const fz = finisherFor(tp.sid, p, todayStr()); return `<div class="bonus"><span class="legend">Bonus finisher ${chip('', 'Optional')}</span><ul class="rows"><li class="row"><input type="checkbox" class="check" id="ex-fin" data-change="ex-done" data-slot="finisher"${dn.finisher ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-fin">${esc(fz[0])}</label><div class="ex-dose">${esc(fz[1])} · about 100 to 150 ${unit() === 'kJ' ? 'kcal' : unit()}, not eaten back</div></div></li></ul></div>`; })()}
     <div class="actions">${tp.done ? `<button class="btn primary" data-action="another">Another session</button><button class="btn quiet" data-action="undo-session">Undo</button>` : `<button class="btn primary" data-action="finish">Finish session</button><button class="btn quiet" data-action="day-flag" data-k="restToday" data-v="1">Not today</button>`}</div></section>`;
@@ -1223,18 +1258,52 @@ function mealTimes(p) {
   const w = WINDOWS[p.window] || WINDOWS.none, s = w[0], e = w[1];
   return { b: hm(s), l: hm(s + (e - s) * 0.42), s: hm(s + (e - s) * 0.68), s2: hm(s + (e - s) * 0.55), d: hm(e - 0.5), x: 'any time' };
 }
+const QUICK = [['Coffee with milk', 60, 3], ['Protein bar', 200, 20], ['Banana', 105, 1], ['Chocolate bar', 230, 3], ['Slice of pizza', 285, 12], ['Burger meal', 950, 35], ['Sushi roll, 8 pieces', 350, 12], ['Chicken kebab', 700, 40], ['Beer, 375 ml', 150, 1], ['Glass of wine', 125, 0], ['Bubble tea', 300, 2], ['Muffin', 420, 6]];
 const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack', s2: 'Second snack', x: 'Top-up' };
 function eatCard(plan, d, m) {
   const rows = plan.meals.map(x => `<li class="row"><input type="checkbox" class="check" id="meal-${x.slot}" data-change="eaten" data-slot="${x.slot}"${d.eaten && d.eaten[x.slot] ? ' checked' : ''}><div>
     <div class="meal-top"><label class="ex-name" for="meal-${x.slot}">${esc(x.name)}</label>${x.slot === 'x' || x.slot === 's2' ? '' : `<button class="btn quiet sm" data-action="swap" data-slot="${x.slot}" aria-label="Swap ${SLOT[x.slot].toLowerCase()}">Swap</button>`}</div>
     <div class="ex-dose"><span class="meal-time">${mealTimes(prof())[x.slot] || ''}</span> · ${SLOT[x.slot]} · ${fmtE(x.kcal)} ${unit()} · ${x.p} g protein</div>
     <details class="recipe"><summary>Ingredients, swaps and method</summary><ul>${x.items.map(it => { const al = altsFor(it[0], it[1], prof().diet, prof().avoid); return `<li>${esc(itemText(it))}${al.length ? `<span class="alt"><b>or</b> ${al.map(a => esc(itemText(a))).join(' · ')}</span>` : ''}</li>`; }).join('')}</ul><p>${esc(x.how)}</p><p class="macro">Carbs ${x.c} g, fat ${x.f} g</p></details></div></li>`).join('');
+  const ex = d.extra || [], xk = ex.reduce((a, x) => a + (x.k || 0), 0), xp = ex.reduce((a, x) => a + (x.p || 0), 0);
+  const ek = plan.meals.filter(x => d.eaten && d.eaten[x.slot]).reduce((a, x) => a + x.kcal, 0) + xk, epr = plan.meals.filter(x => d.eaten && d.eaten[x.slot]).reduce((a, x) => a + x.p, 0) + xp, left = m.kcal - ek;
+  const later = plan.meals.filter(x => !(d.eaten && d.eaten[x.slot])).reduce((a, x) => a + x.kcal, 0);
+  const advice = !xk ? '' : left < 0 ? 'You are ' + fmtE(-left) + ' ' + unit() + ' over today. No need to make it up by starving tomorrow: just get back on plan.' : later > left + 50 ? 'Your remaining meals come to ' + fmtE(later) + ': trim about ' + fmtE(later - left) + ' ' + unit() + ', e.g. skip the snack or halve the carbs at dinner, and keep the protein.' : 'Still on track for today.';
+  const addCard = `<details class="recipe" data-ui="addfood"${S.ui.addfood ? ' open' : ''}><summary>Add something else you ate</summary>
+      <div class="quick">${QUICK.map((q, k) => `<button class="btn" data-action="food-quick" data-k="${k}">${esc(q[0])} · ${fmtE(q[1])}</button>`).join('')}</div>
+      <div class="grid3">${field('fx-name', 'What', '', '', 'e.g. Lunch out', 'text')}${field('fx-k', 'Energy', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
+      <div class="actions"><button class="btn primary" data-action="food-add">Add</button></div></details>
+    ${ex.length ? `<ul class="extra-list">${ex.map((x, k) => `<li><span>${esc(x.n)}</span><span>${fmtE(x.k)} ${unit()} · ${x.p} g <button class="btn quiet sm" data-action="food-del" data-k="${k}" aria-label="Remove ${esc(x.n)}">✕</button></span></li>`).join('')}</ul>` : ''}
+    <p class="remain">Eaten ${fmtE(ek)} of ${fmtE(m.kcal)} ${unit()} · protein ${epr} of ${m.p} g</p>${advice ? `<p class="note">${esc(advice)}</p>` : ''}`;
   return `<section class="card sheet" id="eat"><div class="card-head"><h2>Eat</h2><span class="meta">${fmtE(plan.total.kcal)} ${unit()} · ${plan.total.p} g protein</span></div>
     <ul class="rows">${rows}</ul>
+    ${addCard}
     <p class="note" style="margin-top:10px">${prof().window && prof().window !== 'none' ? 'Eating window ' + hm(WINDOWS[prof().window][0]) + ' to ' + hm(WINDOWS[prof().window][1]) + '. Water, black coffee and tea are fine outside it. ' : ''}${prof().carbs === 'lower' ? 'Lower carb: use the swaps to trade bread, rice or fruit for the other options and extra vegetables. ' : ''}Target ${fmtE(m.kcal)} ${unit()}: protein ${m.p} g, carbs ${m.c} g, fat ${m.f} g. Weights are raw unless the label says cooked. Salt, spices, soy sauce and lemon are free. No recipe uses pork.</p></section>`;
 }
 
 /* ---------- Week ---------- */
+function weeklyReview(p, days, today, t) {
+  if (isExample()) return '';
+  const from = addDays(today, -6), prevFrom = addDays(today, -13), prevTo = addDays(today, -7);
+  const w = avgOver(days, from, today, 'weightKg'), wp = avgOver(days, prevFrom, prevTo, 'weightKg'), st = avgOver(days, from, today, 'steps'), sl = avgOver(days, from, today, 'sleepH');
+  const done = sessionsOver(days, from, today), need = p.trainDays.length, tr = trendOf(p, days, today), streak = weekStreak(p, days, today);
+  const prs = []; for (let k = 0; k < 7; k++) doneList(days[addDays(today, -k)]).forEach(x => { if (x && x.prs) prs.push.apply(prs, x.prs); });
+  let call = 'Keep going: nothing to change.', btn = '';
+  if (tr.verdict === 'need-data') call = 'Weigh in on at least three mornings this week and next, and the review can tell you whether to change anything.';
+  else if (tr.verdict === 'fast') { call = 'Weight is dropping faster than 1% a week. Add ' + fmtE(120) + ' ' + unit() + ' a day to protect muscle.'; btn = `<button class="btn primary" data-action="adjust" data-v="120">Add ${fmtE(120)} ${unit()}</button>`; }
+  else if (tr.verdict === 'slow') { call = p.goal === 'loss' ? 'Loss has stalled. Trim ' + fmtE(120) + ' ' + unit() + ' a day or add 1,500 steps.' : 'Weight is creeping up. Trim ' + fmtE(120) + ' ' + unit() + ' a day.'; btn = `<button class="btn primary" data-action="adjust" data-v="-120">Trim ${fmtE(120)} ${unit()}</button>`; }
+  if (done < need && tr.verdict !== 'fast') call += ' Sessions came in under plan: aim for all ' + need + ' this week.';
+  const sun = parseYmd(today).getDay() === 0 || parseYmd(today).getDay() === 1;
+  return `<section class="card${sun ? ' flash' : ''}" id="review"><div class="card-head"><h2>Weekly review</h2>${streak ? chip('good', streak + (streak === 1 ? '-week streak' : '-week streak')) : ''}</div>
+    <table class="kv"><tbody>
+      <tr><td>Weight, 7-day average</td><td>${w.v ? w.v.toFixed(1) + ' kg' + (wp.v ? ' (' + (w.v - wp.v >= 0 ? '+' : '−') + Math.abs(w.v - wp.v).toFixed(1) + ')' : '') : 'Not enough weigh-ins'}</td></tr>
+      <tr><td>Sessions, last 7 days</td><td>${done} of ${need}</td></tr>
+      <tr><td>Steps, daily average</td><td>${st.v ? nf.format(Math.round(st.v)) + ' (goal ' + nf.format(t.stepGoal) + ')' : '—'}</td></tr>
+      <tr><td>Sleep, nightly average</td><td>${sl.v ? fmtDur(sl.v) : '—'}</td></tr>
+      <tr><td>Personal bests</td><td>${prs.length ? prs.length : 'None this week'}</td></tr></tbody></table>
+    ${prs.length ? `<p class="note" style="margin-top:8px"><span class="pr">★</span> ${esc(prs.slice(0, 4).join(' · '))}</p>` : ''}
+    <p class="remain">${esc(call)}</p>${btn ? `<div class="actions">${btn}</div>` : ''}</section>`;
+}
 function viewWeek() {
   const p = prof(), today = todayStr(), days = daysView(), t = targetsOf(p, days, today), rows = weekRows();
   const planned = rows.filter(r => r.type === 'train' || r.type === 'missed').length, done = rows.filter(r => r.done).length;
@@ -1249,7 +1318,7 @@ function viewWeek() {
   }).join('');
   return `<header class="slab small">${slabTop(`<span>Week of ${esc(dateLabel(rows[0].date, { day: 'numeric', month: 'short' }))}</span>`)}<h1 class="call">This week</h1>
     <p class="slab-sub">${done} of ${planned} sessions done. ${fmtE(t.trainK)} ${unit()} on training days, ${fmtE(t.restK)} on rest days, ${fmtE(t.avg)} on average.</p></header>
-  <div class="stack"><section class="card"><div class="card-head"><h2>Grocery list</h2><button class="btn primary" data-action="go" data-to="grocery">Open</button></div><p class="note">Everything for this week’s meals, shopped on ${esc(dateLabel(shopStart(today, p.shopDay == null ? 6 : p.shopDay, false), { weekday: 'long' }))}s.</p></section><div class="card sheet">${body}</div>
+  <div class="stack">${weeklyReview(p, days, today, t)}<section class="card"><div class="card-head"><h2>Grocery list</h2><button class="btn primary" data-action="go" data-to="grocery">Open</button></div><p class="note">Everything for this week’s meals, shopped on ${esc(dateLabel(shopStart(today, p.shopDay == null ? 6 : p.shopDay, false), { weekday: 'long' }))}s.</p></section><div class="card sheet">${body}</div>
     <p class="fine">Sessions run in order. Miss one and it moves to your next training day, so the sequence never breaks. Tap a day for the lifts and meals.</p></div>`;
 }
 
@@ -1610,7 +1679,7 @@ function render() {
   const fid = a && a.id && view.contains(a) ? a.id : '', ss = fid && typeof a.selectionStart === 'number' ? [a.selectionStart, a.selectionEnd] : null;
   Object.keys(CH).forEach(k => delete CH[k]);
   S.day = todayStr();
-  view.innerHTML = S.tab === 'week' ? viewWeek() : S.tab === 'progress' ? viewProgress() : S.tab === 'profile' ? viewProfile() : S.tab === 'plan' ? viewPlan() : S.tab === 'grocery' ? viewGrocery() : viewToday();
+  view.innerHTML = S.tab === 'week' ? viewWeek() : S.tab === 'progress' ? viewProgress() : S.tab === 'profile' ? viewProfile() : S.tab === 'plan' ? viewPlan() : S.tab === 'grocery' ? viewGrocery() : S.tab === 'coach' ? viewCoach() : viewToday();
   document.querySelectorAll('.nav a').forEach(n => { if (n.dataset.tab === S.tab) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current'); });
   if (fid) { const n = document.getElementById(fid); if (n) { n.focus({ preventScroll: true }); if (ss) { try { n.setSelectionRange(ss[0], ss[1]); } catch (e) { /* not a text field */ } } } }
   bindCharts();
@@ -1638,6 +1707,100 @@ function bindCharts() {
     el.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show((el._i != null ? el._i : m.n - 1) + (e.key === 'ArrowRight' ? 1 : -1)); } });
   });
 }
+let timerEnd = 0, timerId = 0;
+function startTimer(sec) { timerEnd = Date.now() + sec * 1000; clearInterval(timerId); timerId = setInterval(tickTimer, 250); tickTimer(); }
+function stopTimer() { clearInterval(timerId); timerEnd = 0; const el = document.getElementById('timer'); if (el) el.hidden = true; }
+function tickTimer() {
+  const el = document.getElementById('timer'); if (!el || !timerEnd) return;
+  const left = Math.max(0, Math.round((timerEnd - Date.now()) / 1000)); el.hidden = false;
+  document.getElementById('timer-t').textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+  document.getElementById('timer-s').textContent = left ? 'Rest. Next set when this hits zero.' : 'Go: next set.';
+  el.classList.toggle('go', !left);
+  if (!left) { try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) { /* not supported */ } clearInterval(timerId); setTimeout(() => { if (timerEnd && Date.now() - timerEnd > 8000) stopTimer(); }, 9000); }
+}
+function addFood(n, k, p) { const today = todayStr(), d = S.days[today] || {}; S.ui.addfood = true; saveDay(today, { extra: (d.extra || []).concat({ n, k: Math.round(k), p: Math.round(p), at: Date.now() }) }); toast(n + ' added.'); }
+/* ---------- AI coach (own Anthropic API key, kept on this device only) ---------- */
+const AI_KEY = 'recomp-daily-ai', CHAT_KEY = 'recomp-daily-chat';
+const AI_MODELS = [['claude-haiku-4-5', 'Haiku 4.5, cheapest'], ['claude-sonnet-4-6', 'Sonnet 4.6, smarter']];
+const aiCfg = () => { try { return JSON.parse(localStorage.getItem(AI_KEY)) || {}; } catch (e) { return {}; } };
+const chatLog = () => { try { return JSON.parse(localStorage.getItem(CHAT_KEY)) || []; } catch (e) { return []; } };
+const saveChat = c => { try { localStorage.setItem(CHAT_KEY, JSON.stringify(c.slice(-40))); } catch (e) { /* full */ } };
+let coachBusy = false, coachUndo = null;
+const PROFILE_EDIT = { name: 'string', weightKg: [35, 250], goalWeightKg: [35, 250], bodyFat: [4, 60], goal: ['loss', 'recomp'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], lifestyle: ['desk', 'mixed', 'active'],
+  trainDays: 'days', equipment: ['gym', 'db', 'band', 'bw'], level: ['beginner', 'intermediate'], fitness: ['new', 'some', 'fit'], extraSets: [0, 1, 2], diet: ['any', 'pesc', 'veg', 'vegan'], carbs: ['moderate', 'higher', 'lower'],
+  window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], avoid: 'avoid', shopDay: [0, 1, 2, 3, 4, 5, 6], people: [1, 2, 3, 4], energyUnit: ['kcal', 'kJ'] };
+const COACH_TOOL = { name: 'apply_changes', description: 'Change the user\'s Recomp Daily settings or today\'s plan. Only call when the user asks for a change or clearly states a lasting preference. Include only fields that change.',
+  input_schema: { type: 'object', properties: {
+    profile: { type: 'object', description: 'Profile fields to set. trainDays: weekday numbers 0=Sun..6=Sat. avoid: any of ' + Object.keys(AVOID).join(', ') + '.', properties: { name: { type: 'string' }, weightKg: { type: 'number' }, goalWeightKg: { type: 'number' }, bodyFat: { type: 'number' }, goal: { enum: ['loss', 'recomp'] }, pace: { enum: ['easy', 'steady', 'fast', 'faster', 'max'] }, lifestyle: { enum: ['desk', 'mixed', 'active'] }, trainDays: { type: 'array', items: { type: 'integer' } }, equipment: { enum: ['gym', 'db', 'band', 'bw'] }, level: { enum: ['beginner', 'intermediate'] }, fitness: { enum: ['new', 'some', 'fit'] }, extraSets: { enum: [0, 1, 2] }, diet: { enum: ['any', 'pesc', 'veg', 'vegan'] }, carbs: { enum: ['moderate', 'higher', 'lower'] }, window: { enum: ['none', '12', '14', '16'] }, cardio: { enum: ['walk', 'swim', 'cycle', 'run'] }, avoid: { type: 'array', items: { type: 'string' } }, shopDay: { type: 'integer' }, people: { type: 'integer' }, energyUnit: { enum: ['kcal', 'kJ'] } } },
+    foodSwap: { type: 'object', description: 'Map of food id to replacement food id for meals and groceries, e.g. {"chicken":"tofu"}. Use null to undo a swap. Food ids: ' + Object.keys(FOOD).join(', ') },
+    today: { type: 'object', properties: { sessionPick: { enum: Object.keys(SESSIONS).concat([null]) }, restToday: { type: 'boolean' }, trainToday: { type: 'boolean' } } },
+    kcalAdjust: { type: 'number', description: 'Change to the daily energy target in kcal, between -300 and 300. The app never goes below its safety floor.' } } } };
+function coachSystem() {
+  const p = S.profile, today = todayStr(), t = targetsOf(p, S.days, today), tp = todayPlan(), L = [];
+  for (let k = 0; k < 14; k++) { const dd = addDays(today, -k), d = S.days[dd] || {}; if (Object.keys(d).length) L.push(dd + ': ' + ['weightKg', 'bodyFat', 'sleepH', 'rhr', 'steps', 'activeKcal'].filter(x => d[x] > 0).map(x => x + ' ' + d[x]).join(', ') + (doneList(d).length ? ', sessions ' + doneList(d).map(x => (typeof x === 'object' ? x.sid : x)).join('+') : '') + ((d.extra || []).length ? ', extra food ' + d.extra.map(x => x.n + ' ' + x.k + 'kcal').join('; ') : '')); }
+  return 'You are the coach inside Recomp Daily, a personal fat-loss and body-recomposition app. Be brief, warm and practical: 2 to 5 short sentences, plain text, no markdown headings. ' +
+    'When the user states a preference or asks for a change, call apply_changes with only the fields that change, then confirm in one sentence what changed. Never set unsafe values: no goal weight under BMI 18.5, no energy target cuts beyond what the app allows. ' +
+    'You give general fitness and nutrition guidance, not medical advice; for pain, injury, illness, pregnancy or eating-disorder concerns, suggest a doctor or dietitian and do not push a deficit. ' +
+    'App rules: TDEE from Mifflin-St Jeor (or Katch-McArdle with body fat) x activity; paces Gentle 12%, Steady 20%, Faster 25%, Even faster 30%, Fastest healthy about 1% bodyweight a week (max 35%) with a maintenance week every 9th week; floors 1500 kcal men / 1200 women; protein 2 to 2.3 g/kg; progressive overload by rep range; deload every 6th week.\n' +
+    'Today: ' + today + '. Profile: ' + JSON.stringify(p) + '\nTargets: maintenance ' + Math.round(t.tdee) + ' kcal, daily target ' + Math.round(t.avg) + ' kcal, protein ' + t.protein + ' g, step goal ' + t.stepGoal + '.\nToday plan: ' + (tp.type === 'train' ? SESSIONS[tp.sid].name + (tp.done ? ' (done)' : '') : 'rest day') + '. Sessions available: ' + Object.keys(SESSIONS).map(k => k + '=' + SESSIONS[k].name).join(', ') + '.\nLast 14 days:\n' + (L.join('\n') || 'no data yet');
+}
+function applyCoach(ch) {
+  const done = [], before = { profile: JSON.parse(JSON.stringify(S.profile)), day: JSON.parse(JSON.stringify(S.days[todayStr()] || {})) };
+  const np = Object.assign({}, S.profile);
+  Object.keys((ch && ch.profile) || {}).forEach(k => {
+    const rule = PROFILE_EDIT[k], v = ch.profile[k];
+    if (!rule) return;
+    if (rule === 'string') { if (typeof v === 'string') { np[k] = v.trim().slice(0, 30); done.push('name'); } return; }
+    if (rule === 'days') { if (Array.isArray(v)) { const ds = v.filter(x => Number.isInteger(x) && x >= 0 && x <= 6).filter((x, i, a) => a.indexOf(x) === i); if (ds.length >= 2) { np.trainDays = ds; done.push('training days'); } } return; }
+    if (rule === 'avoid') { if (Array.isArray(v)) { np.avoid = v.filter(x => AVOID[x]); done.push('foods left out'); } return; }
+    if (Array.isArray(rule) && typeof rule[0] === 'number' && rule.length === 2 && typeof v === 'number') { if (v >= rule[0] && v <= rule[1]) { np[k] = Math.round(v * 10) / 10; done.push(k.replace(/Kg$/, '').replace(/([A-Z])/g, ' $1').toLowerCase()); } return; }
+    if (Array.isArray(rule) && rule.includes(v)) { np[k] = v; if (k === 'pace') np.paceSince = todayStr(); done.push(k.replace(/([A-Z])/g, ' $1').toLowerCase()); }
+  });
+  if (np.goalWeightKg && np.goalWeightKg < 18.5 * Math.pow(np.heightCm / 100, 2)) { np.goalWeightKg = before.profile.goalWeightKg; const gi = done.indexOf('goal weight'); if (gi >= 0) done.splice(gi, 1); }
+  if (ch && ch.foodSwap && typeof ch.foodSwap === 'object') { const fs = Object.assign({}, np.foodSwap); Object.keys(ch.foodSwap).forEach(a => { const b = ch.foodSwap[a]; if (!FOOD[a]) return; if (b == null || b === a) { delete fs[a]; done.push('swap removed'); } else if (FOOD[b]) { fs[a] = b; done.push(FOOD[a][0] + ' → ' + FOOD[b][0]); } }); np.foodSwap = fs; }
+  if (ch && typeof ch.kcalAdjust === 'number') { const a = clamp(Math.round(ch.kcalAdjust / 10) * 10, -300, 300); if (a) { np.kcalAdjust = clamp((np.kcalAdjust || 0) + a, -600, 600); np.lastAdjust = todayStr(); done.push('target ' + (a > 0 ? '+' : '') + a + ' kcal'); } }
+  if (done.length) { np.updatedAt = Date.now(); S.profile = np; persistProfile(); }
+  if (ch && ch.today && typeof ch.today === 'object') { const pt = {}; if (ch.today.sessionPick === null || SESSIONS[ch.today.sessionPick]) { pt.sessionPick = ch.today.sessionPick || null; done.push('today\'s session'); } if (typeof ch.today.restToday === 'boolean') { pt.restToday = ch.today.restToday; if (pt.restToday) pt.trainToday = false; done.push('rest day'); } if (typeof ch.today.trainToday === 'boolean') { pt.trainToday = ch.today.trainToday; if (pt.trainToday) pt.restToday = false; done.push('training today'); } if (Object.keys(pt).length) saveDay(todayStr(), pt, true); }
+  if (done.length) coachUndo = before;
+  return done;
+}
+async function askCoach() {
+  if (coachBusy || guard()) return;
+  const cfg = aiCfg(), box = document.getElementById('chat-in'), text = ((box && box.value) || '').trim();
+  if (!cfg.key) { toast('Add your API key first.'); return; }
+  if (!text) return;
+  const log = chatLog(); log.push({ role: 'user', text, at: Date.now() }); saveChat(log); S.draft['chat-in'] = ''; coachBusy = true; render();
+  const msgs = log.slice(-12).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }));
+  const call = async messages => { const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify({ model: cfg.model || AI_MODELS[0][0], max_tokens: 700, system: coachSystem(), tools: [COACH_TOOL], messages }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status)); return j; };
+  let reply = '', changed = [];
+  try {
+    let j = await call(msgs);
+    const tu = (j.content || []).find(c => c.type === 'tool_use');
+    if (tu) {
+      changed = applyCoach(tu.input || {});
+      reply = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+      if (!reply) { j = await call(msgs.concat({ role: 'assistant', content: j.content }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: tu.id, content: changed.length ? 'Applied: ' + changed.join(', ') : 'Nothing was applied (values out of range or unknown).' }] }));
+        reply = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim(); }
+    } else reply = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+  } catch (e) { reply = 'Could not reach the coach: ' + String(e.message || e).slice(0, 160) + '. Check the key, your credit, and the connection.'; }
+  const l2 = chatLog(); l2.push({ role: 'ai', text: reply || '(no reply)', changed, at: Date.now() }); saveChat(l2); coachBusy = false; render();
+  const c = document.getElementById('chat-end'); if (c) c.scrollIntoView({ block: 'end' });
+}
+function viewCoach() {
+  const cfg = aiCfg(), log = chatLog(), ex = isExample();
+  const setup = `<details class="card" data-ui="aiset"${!cfg.key || S.ui.aiset ? ' open' : ''}><summary><h2>Coach settings</h2><span class="right">${cfg.key ? chip('good', 'Key saved') : chip('warn', 'No key')}</span></summary>
+      <p class="note" style="margin:8px 0">The coach runs on your own Anthropic API key, billed by Anthropic per message (usually well under a cent with Haiku). Get one at console.anthropic.com, add a little credit and set a monthly limit there. The key stays on this phone only: it is not in backups and never goes to the repo.</p>
+      <div class="field"><label for="ai-key">API key</label><input class="input" id="ai-key" type="password" autocomplete="off" placeholder="${cfg.key ? '•••• saved, paste to replace' : 'sk-ant-…'}"></div>
+      <div class="fset" style="margin-top:10px"><span class="legend" id="lg-aim">Model</span><div class="seg" role="radiogroup" aria-labelledby="lg-aim">${AI_MODELS.map(m => radio('aimodel', m[0], m[1], S.draft.aimodel || cfg.model || AI_MODELS[0][0])).join('')}</div></div>
+      <div class="actions"><button class="btn primary" data-action="ai-save">Save</button>${cfg.key ? '<button class="btn quiet" data-action="ai-forget">Remove key</button>' : ''}${log.length ? '<button class="btn quiet" data-action="chat-clear">Clear chat</button>' : ''}</div></details>`;
+  const lastAi = log.map(m => m.role).lastIndexOf('ai');
+  const msgs = log.length ? log.map((m, k) => `<div class="msg ${m.role === 'user' ? 'me' : 'ai'}">${esc(m.text)}${m.changed && m.changed.length ? `<span class="chg">Changed: ${esc(m.changed.join(', '))}${k === lastAi && coachUndo ? ' · <button class="btn quiet sm" data-action="coach-undo">Undo</button>' : ''}</span>` : ''}</div>`).join('') : `<p class="note">Try: “I don’t eat fish”, “make Mondays legs”, “I’m sore, easier today”, “swap chicken for tofu”, “I want to lose faster”, or ask anything about your plan.</p>`;
+  return `<header class="slab small">${slabTop('<span>AI coach</span>')}<h1 class="call">Coach</h1><p class="slab-sub">Tell it what you like, what you don’t, or how you feel. It changes your plan straight away and shows what changed.</p></header>
+  <div class="stack">${ex ? '<p class="note">Set up your profile first.</p>' : ''}${setup}
+    <section class="card"><div class="chat">${msgs}${coachBusy ? '<div class="msg ai">Thinking…</div>' : ''}<span id="chat-end"></span></div>
+      <form class="chatbox" data-action="coach-send" novalidate><input class="input" id="chat-in" data-draft="1" autocomplete="off" placeholder="${cfg.key ? 'Message your coach' : 'Add your key above first'}" value="${esc(S.draft['chat-in'] || '')}"${coachBusy ? ' disabled' : ''}><button class="btn primary" type="submit"${coachBusy ? ' disabled' : ''}>Send</button></form></section></div>`;
+}
 function toast(msg) {
   if (Date.now() - lsFailAt < 600) return;          // a save just failed: keep that notice up rather than a message saying it worked
   const el = document.getElementById('toast'); el.textContent = msg; el.hidden = false;
@@ -1648,7 +1811,7 @@ function go(tab) {
   try { if (location.hash !== '#' + tab) location.hash = tab; } catch (e) { /* hash may be unavailable in this frame */ }
   render(); document.getElementById('main').scrollTop = 0;
 }
-const tabFromHash = () => { const h = (location.hash || '').replace('#', ''); return ['today', 'week', 'progress', 'profile', 'plan', 'grocery'].includes(h) ? h : 'today'; };
+const tabFromHash = () => { const h = (location.hash || '').replace('#', ''); return ['today', 'week', 'progress', 'profile', 'plan', 'grocery', 'coach'].includes(h) ? h : 'today'; };
 function guard() { if (!isExample()) return false; toast('Set up your profile first. It takes a minute.'); if (S.tab !== 'profile') go('profile'); return true; }
 const clearDraft = pre => Object.keys(S.draft).forEach(k => { if (pre.some(x => k.indexOf(x) === 0)) delete S.draft[k]; });
 
@@ -1712,11 +1875,13 @@ function finishSession() {
   if (guard()) return;
   const tp = todayPlan(), today = todayStr(), p = S.profile, d = S.days[today] || {}, prog = programOf(p);
   if (tp.type !== 'train' || tp.done) return;
-  const lifts = Object.assign({}, S.state.lifts);
+  const lifts = Object.assign({}, S.state.lifts), prs = Object.assign({}, S.state.prs), newPr = [];
+  Object.keys(d.sets || {}).forEach(slot => { const best = (d.sets[slot] || []).filter(x => x && x.w > 0 && x.r > 0).sort((a, b) => e1rm(b.w, b.r) - e1rm(a.w, a.r))[0]; if (best && !((d.exSwap || {})[slot] % exOptions(slot, p).length)) { const key = slot + ':' + p.equipment, e = e1rm(best.w, best.r); if (!prs[key] || e > prs[key].e + 0.01) { if (prs[key]) newPr.push((EX[slot][p.equipment] || EX[slot].gym) + ' ' + best.w + ' kg × ' + best.r); prs[key] = { e, w: best.w, r: best.r, d: today }; } } });
   SESSIONS[tp.sid].items.forEach(it => { const e = (d.lifts || {})[it[0]]; if (!((d.exSwap || {})[it[0]] % exOptions(it[0], p).length) && e && (e.w > 0 || e.r > 0)) lifts[it[0] + ':' + p.equipment] = { w: e.w || 0, r: e.r || 0, d: today }; });
   const moved = tp.sid === tp.rot;            // a session picked out of order leaves the rotation where it was
-  S.state = Object.assign({}, S.state, { lifts, pointer: moved ? (S.state.pointer + 1) % prog.length : S.state.pointer }); persistState();
-  saveDay(today, { sessionDone: true, session: tp.sid, sessions: doneList(d).concat({ sid: tp.sid, at: Date.now(), moved }), sessionPick: null }, true);
+  S.state = Object.assign({}, S.state, { lifts, prs, pointer: moved ? (S.state.pointer + 1) % prog.length : S.state.pointer }); persistState();
+  saveDay(today, { sessionDone: true, session: tp.sid, sessions: doneList(d).concat({ sid: tp.sid, at: Date.now(), moved, prs: newPr }), sessionPick: null }, true);
+  if (newPr.length) { stopTimer(); setTimeout(() => toast('New personal best: ' + newPr.join(', ') + '!'), 50); }
   toast(SESSIONS[tp.sid].name + ' logged.'); render();
 }
 function undoSession() {
@@ -1995,6 +2160,23 @@ const actions = {
   'groc-swap': el => { if (guard()) return; const id = el.dataset.id, o = groceryOrig(id), opts = groceryAlts(id), next = opts[(opts.indexOf(id) + 1) % opts.length], fs = Object.assign({}, S.profile.foodSwap);
     Object.keys(fs).forEach(k => { if (fs[k] === id) delete fs[k]; }); if (next !== o) fs[o] = next;
     S.profile = Object.assign({}, S.profile, { foodSwap: fs, updatedAt: Date.now() }); persistProfile(); toast(next === o ? 'Back to ' + FOOD[o][0] + '.' : FOOD[o][0] + ' swapped for ' + FOOD[next][0] + ' in your meals.'); render(); },
+  'set-done': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, all = Object.assign({}, d.sets), slot = el.dataset.slot, k = +el.dataset.k, list = (all[slot] || []).slice();
+    const row = el.closest('.setrow'), wIn = row && row.querySelector('[data-f="w"]'), rIn = row && row.querySelector('[data-f="r"]');
+    list[k] = Object.assign({}, list[k]); const on = !list[k].done; list[k].done = on;
+    if (on) { if (wIn && !wIn.value) { const ph = parseFloat(wIn.placeholder); if (ph > 0) list[k].w = ph; } if (rIn && !rIn.value) list[k].r = parseInt(rIn.placeholder, 10) || 0; }
+    all[slot] = list; const dn = Object.assign({}, d.exDone); dn[slot] = list.filter(x => x && x.done).length >= +el.dataset.n;
+    const best = list.filter(x => x && x.r > 0).sort((a, b) => (e1rm(b.w || 0, b.r) - e1rm(a.w || 0, a.r)) || (b.r - a.r))[0], lifts = Object.assign({}, d.lifts); if (best) lifts[slot] = { w: best.w || 0, r: best.r };
+    saveDay(today, { sets: all, exDone: dn, lifts }, true); render(); if (on) startTimer(+el.dataset.rest || 90); },
+  'timer-stop': () => stopTimer(), 'timer-add': () => { timerEnd += 30000; tickTimer(); },
+  'food-quick': el => { if (guard()) return; const q = QUICK[+el.dataset.k]; addFood(q[0], q[1], q[2]); },
+  'food-add': () => { if (guard()) return; const n = (document.getElementById('fx-name').value || '').trim() || 'Something else', kv = num('fx-k', 1, unit() === 'kJ' ? 20000 : 5000), pv = num('fx-p', 0, 300);
+    if (kv == null || Number.isNaN(kv)) { toast('Add the energy first.'); return; } addFood(n.slice(0, 40), unit() === 'kJ' ? kv / KJ : kv, pv && !Number.isNaN(pv) ? pv : 0); clearDraft(['fx-']); },
+  'food-del': el => { const today = todayStr(), d = S.days[today] || {}, ex = (d.extra || []).slice(); ex.splice(+el.dataset.k, 1); saveDay(today, { extra: ex }); },
+  'coach-send': askCoach,
+  'ai-save': () => { const k = (document.getElementById('ai-key').value || '').trim(), cfg = aiCfg(); if (k) { if (!/^sk-ant-/.test(k)) { toast('That does not look like an Anthropic key (sk-ant-…).'); return; } cfg.key = k; } cfg.model = S.draft.aimodel || cfg.model || AI_MODELS[0][0]; try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (e) { /* blocked */ } S.ui.aiset = false; toast(cfg.key ? 'Coach ready.' : 'Saved.'); render(); },
+  'ai-forget': () => { try { localStorage.removeItem(AI_KEY); } catch (e) { /* blocked */ } toast('Key removed from this phone.'); render(); },
+  'chat-clear': () => { saveChat([]); coachUndo = null; render(); },
+  'coach-undo': () => { if (!coachUndo) return; S.profile = coachUndo.profile; persistProfile(); const today = todayStr(); S.days[today] = coachUndo.day; saveDay(today, {}, true); coachUndo = null; toast('Undone.'); render(); },
   'edit-profile': () => { S.ui.editing = !S.ui.editing; S.ui.saved = null; render(); const el = document.getElementById(S.ui.editing ? 'setup-form' : 'setup-summary'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   jump: el => { const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'import-later': () => { S.state = Object.assign({}, S.state, { importSkip: Date.now() }); persistState(); render(); },
@@ -2014,6 +2196,9 @@ const changes = {
   sesspick: el => { if (guard() || !SESSIONS[el.value]) return; const today = todayStr(), d = S.days[today] || {}; saveDay(today, { sessionPick: el.value, exDone: {}, lifts: {}, exSwap: {} }); },
   pace: el => { if (guard() || !PACES[el.value]) return; S.profile = Object.assign({}, S.profile, { pace: el.value, paceSince: todayStr(), updatedAt: Date.now() }); persistProfile(); toast(PACES[el.value].name + ' pace set. Food targets updated.'); render(); },
   trainday: () => { S.draft.traindays = Array.prototype.map.call(document.querySelectorAll('[data-change="trainday"]:checked'), x => +x.value); render(); },
+  setv: el => { if (isExample()) { el.value = ''; guard(); return; } const today = todayStr(), d = S.days[today] || {}, all = Object.assign({}, d.sets), slot = el.dataset.slot, k = +el.dataset.k, list = (all[slot] || []).slice(), v = parseFloat((el.value || '').replace(',', '.'));
+    list[k] = Object.assign({}, list[k]); list[k][el.dataset.f] = isFinite(v) && v > 0 && v < 1000 ? v : 0; all[slot] = list;
+    const best = list.filter(x => x && x.r > 0).sort((a, b) => (e1rm(b.w || 0, b.r) - e1rm(a.w || 0, a.r)) || (b.r - a.r))[0], lifts = Object.assign({}, d.lifts); if (best) lifts[slot] = { w: best.w || 0, r: best.r }; saveDay(today, { sets: all, lifts }, true); },
   'ex-done': el => { if (isExample()) { el.checked = !el.checked; guard(); return; } const today = todayStr(), d = S.days[today] || {}, dn = Object.assign({}, d.exDone); dn[el.dataset.slot] = el.checked; saveDay(today, { exDone: dn }, true); },
   lift: el => { if (isExample()) { el.value = ''; guard(); return; } const today = todayStr(), d = S.days[today] || {}, lifts = Object.assign({}, d.lifts), s = el.dataset.slot, v = parseFloat((el.value || '').replace(',', '.')); lifts[s] = Object.assign({}, lifts[s]); lifts[s][el.dataset.k] = isFinite(v) && v > 0 && v < 1000 ? v : 0; saveDay(today, { lifts }, true); },
   eaten: el => { if (isExample()) { el.checked = !el.checked; guard(); return; } const today = todayStr(), d = S.days[today] || {}, eaten = Object.assign({}, d.eaten); eaten[el.dataset.slot] = el.checked; saveDay(today, { eaten }); }
