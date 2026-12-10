@@ -403,9 +403,10 @@ function targetsOf(p, days, today) {
   const trainK = T > 0 ? avg + restDelta * (7 - T) / T : avg;
   const sv = lastVals(days, today, 'steps', 1, 7), cap = p.goal === 'loss' ? 10000 : 9000;
   const stepAvg = sv.length ? mean(sv) : null;
-  const stepGoal = sv.length >= 3 ? clamp(rnd(stepAvg + 1000, 500), p.fitness === 'new' ? 4000 : 6000, cap) : p.fitness === 'new' ? 6000 : 8000;
+  const autoStep = sv.length >= 3 ? clamp(rnd(stepAvg + 1000, 500), p.fitness === 'new' ? 4000 : 6000, cap) : p.fitness === 'new' ? 6000 : 8000;
+  const stepGoal = p.stepGoal >= 1000 && p.stepGoal <= 40000 ? p.stepGoal : autoStep;
   return { w, bmr, formula, watch, watchDays: act.length, tdee, floor, avg, trainK, restK, refW, bmi, pct, dietBreak, wkIdx,
-    protein: rnd((p.goal === 'loss' ? paceOf(p).protein || 2 : 2) * refW, 5), stepGoal, stepAvg, weeklyKg: (tdee - avg) * 7 / 7700, carbs: p.carbs || 'moderate' };
+    protein: rnd((p.goal === 'loss' ? paceOf(p).protein || 2 : 2) * refW, 5), stepGoal, autoStep, stepAvg, weeklyKg: (tdee - avg) * 7 / 7700, carbs: p.carbs || 'moderate' };
 }
 /* ----- pace and timeline ----- */
 const PACES = { easy: { pct: 0.12, name: 'Gentle' }, steady: { pct: 0.2, name: 'Steady' }, fast: { pct: 0.25, name: 'Faster' },
@@ -1024,7 +1025,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12f';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12g';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1269,8 +1270,8 @@ function viewToday() {
     ${isExample() ? '' : `<details class="card" data-ui="journal"${S.ui.journal ? ' open' : ''}><summary><h2>Journal</h2><span class="right">${d.journal ? chip('good', 'Done') : chip('', 'Last night')}</span></summary><p class="note" style="margin:8px 0">Tick what happened yesterday evening. After a few weeks the app shows what moves your Recovery.</p><div class="seg jr">${JOURNAL.map(j => `<input type="checkbox" id="jr-${j[0]}" data-change="journal" data-k="${j[0]}"${d.journal && d.journal[j[0]] ? ' checked' : ''}><label for="jr-${j[0]}">${j[1]}</label>`).join('')}</div>${(() => { const ins = journalInsights(days, today).filter(x => Math.abs(x.diff) >= 3).slice(0, 3); return ins.length ? `<p class="note" style="margin-top:10px">${ins.map(x => esc(x.label) + ': Recovery ' + (x.diff < 0 ? x.diff : '+' + x.diff) + '%').join(' · ')}</p>` : ''; })()}</details>`}
     ${importNudge()}${checkinCard(today, d, days)}
     ${S.ai ? coachCard(d) : ''}
-    ${trainCard(tp, p, d, t)}
-    ${eatCard(plan, d, m)}
+    ${minimise('train', trainCard(tp, p, d, t), tp.type === 'train' ? SESSIONS[tp.sid].name : 'Rest day', tp.type === 'train' ? (tp.done ? 'Done' : sessionItems(tp.sid, p, today).length + ' exercises') : cardioFor(p, today)[0])}
+    ${minimise('eat', eatCard(plan, d, m), 'Eat', (() => { const xk = (d.extra || []).reduce((a, x) => a + (x.k || 0), 0), lk = m.kcal - eK - xk; return (lk >= 0 ? fmtE(lk) + ' ' + unit() + ' left' : fmtE(-lk) + ' over') + ' · ' + plan.meals.filter(x => !(d.eaten && d.eaten[x.slot])).length + ' meals to go'; })())}
     ${backupCard()}
     <p class="fine">General fitness guidance, not medical advice. If you have a health condition or take medication, check with your GP before changing how you eat or train.</p>
   </div>`;
@@ -1311,6 +1312,12 @@ function coachCard(d) {
     <form class="ask" data-action="ask"><label class="legend" for="ask-q">Ask about your plan</label><div class="ask-row"><input class="input" id="ask-q" data-draft="1" autocomplete="off" placeholder="Can I swap squats today?" value="${esc(val('ask-q', ''))}">${c.askBusy ? `<button class="btn" type="button" data-action="stop-ask">Stop</button>` : `<button class="btn" type="submit">Ask</button>`}</div></form>
     ${turns.length ? `<div class="thread">${turns.map((t, i) => `<p class="${t.role === 'user' ? 'q' : 'a'}"${i === turns.length - 1 && t.role === 'assistant' ? ' id="ask-live"' : ''}>${esc(t.content)}</p>`).join('')}</div>` : ''}
   </section>`;
+}
+const UI_KEY = 'recomp-daily-ui';
+const uiPref = () => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (e) { return {}; } };
+function minimise(k, html, title, summary) {
+  if (uiPref()['min_' + k]) return `<section class="card" id="${k}"><div class="card-head"><h2>${esc(title)}</h2><button class="btn sm" data-action="min" data-k="${k}">Show</button></div><p class="note">${esc(summary)}</p></section>`;
+  return html.replace(/<\/section>\s*$/, `<div class="actions" style="justify-content:flex-end"><button class="btn quiet sm" data-action="min" data-k="${k}">Minimise</button></div></section>`);
 }
 function trainCard(tp, p, d, t) {
   if (tp.type !== 'train') {
@@ -1399,6 +1406,27 @@ async function lookupBarcode(code) {
   const k = +(nu['energy-kcal_100g'] || (nu.energy_100g ? nu.energy_100g / KJ : 0)) || 0; if (!k) return null;
   return { n: [x.brands && String(x.brands).split(',')[0], x.product_name].filter(Boolean).join(' ') || 'Product ' + code, k, p: +nu.proteins_100g || 0, g: Math.round(+x.serving_quantity) || 100, src: 'off' };
 }
+function shrinkImage(file, max) {
+  return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85).split(',')[1]); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not open that photo')); }; img.src = url; });
+}
+async function readLabel(file) {
+  const cfg = aiCfg(); if (!file) return;
+  if (!cfg.key) { toast('Add your API key in the Coach tab first.'); return; }
+  S.ui.labelBusy = true; S.ui.addfood = true; render();
+  try {
+    const data = await shrinkImage(file, 1280);
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: cfg.model || AI_MODELS[0][0], max_tokens: 300, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: 'This is a photo of a food product: a nutrition information panel, a barcode, or the pack. Reply with JSON only, no other text: {"name": product name with brand if visible, "kcal_per_100g": number or null, "protein_per_100g": number or null, "serving_g": number or null, "barcode": digits under the barcode or null}. Australian panels give energy in kJ: convert to kcal by dividing by 4.184. Use the per 100 g (or 100 mL) column.' }] }] }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
+    const txt = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    if (o.kcal_per_100g > 0 && o.kcal_per_100g < 950) { S.ui.fxPick = { n: String(o.name || 'Product').slice(0, 50), k: +o.kcal_per_100g, p: +o.protein_per_100g || 0, g: Math.round(+o.serving_g) || 100, src: 'label' }; S.draft['fx-g'] = String(S.ui.fxPick.g); }
+    else if (o.barcode && String(o.barcode).replace(/\D/g, '').length >= 8) { S.ui.labelBusy = false; await useBarcode(o.barcode); return; }
+    else toast('Could not read calories from that photo. Try the nutrition panel, flat and in focus.');
+  } catch (e) { toast('Could not read the photo: ' + String(e.message || e).slice(0, 80)); }
+  S.ui.labelBusy = false; render();
+}
 async function scanBarcode() {        // the camera reader where the browser has one; otherwise the number is typed (iPhone: use Scan Text on the keyboard)
   if (!('BarcodeDetector' in window) || !navigator.mediaDevices) { S.ui.bcType = true; render(); const el = document.getElementById('fx-code'); if (el) el.focus(); return; }
   let stream = null;
@@ -1421,12 +1449,12 @@ function fxBox() {
   const pick = S.ui.fxPick, res = fxResults(), q = S.draft['fx-q'] || '';
   const rec = recentFoods();
   return `${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
-    <div class="actions" style="margin-top:8px"><button class="btn" data-action="bc-scan">Scan a barcode</button></div>
+    <div class="actions" style="margin-top:8px"><button class="btn" data-action="label-photo">${S.ui.labelBusy ? 'Reading…' : 'Photo of the label'}</button><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" capture="environment" hidden>
     ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div><p class="note">iPhone: tap the box, then tap the scan icon (a small box with lines) at the top-right of the keyboard, or tap and hold the box and choose <b>Scan Text</b>. Point at the numbers under the barcode and tap Insert. If you don’t see it: Settings → General → Language &amp; Region → turn on Live Text (iPhone XS or newer). You can also just type the numbers.</p>` : ''}
     <div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
     ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
-    ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}`;
+    ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : pick.src === 'label' ? ' · read from your photo, check it' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}`;
 }
 const QUICK = [['Coffee with milk', 60, 3], ['Protein bar', 200, 20], ['Banana', 105, 1], ['Chocolate bar', 230, 3], ['Slice of pizza', 285, 12], ['Burger meal', 950, 35], ['Sushi roll, 8 pieces', 350, 12], ['Chicken kebab', 700, 40], ['Beer, 375 ml', 150, 1], ['Glass of wine', 125, 0], ['Bubble tea', 300, 2], ['Muffin', 420, 6]];
 const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack', s2: 'Second snack', x: 'Top-up' };
@@ -1686,6 +1714,7 @@ function viewProfile() {
       ${seg('Sex, for the energy formula', 'sex', 'sex', '', [['male', 'Male'], ['female', 'Female'], ['other', 'Use the midpoint']])}
       <div class="grid3">${field('pf-age', 'Age', p.age, 'y', '34', 'numeric')}${field('pf-height', 'Height', p.heightCm, 'cm', '178', 'numeric')}${field('pf-weight', 'Weight', p.weightKg, 'kg', '86.0')}</div>
       ${field('pf-bf', 'Body fat, only if you have a measurement', p.bodyFat, '%', 'optional')}
+      ${field('pf-steps', 'Daily step goal, optional', p.stepGoal || '', 'steps', sp ? 'auto: ' + nf.format(targetsOf(Object.assign({}, sp, { stepGoal: null }), S.days, todayStr()).stepGoal) : 'auto', 'numeric')}
       ${field('pf-goalw', 'Goal weight, optional', p.goalWeightKg, 'kg', sp ? String(suggestedGoal(sp, weightNow(sp, S.days, todayStr()))) : 'optional')}
       <p class="note" style="margin-top:-10px">Leave it empty and the plan suggests a first goal. After saving you get a timeline and pick how fast to go.</p>
       ${seg('Goal', 'goal', 'goal', 'loss', [['loss', 'Fat loss'], ['recomp', 'Recomp']])}
@@ -2072,7 +2101,7 @@ function saveCheckin() {
 function saveProfile() {
   const q = name => { const el = document.querySelector('input[name="' + name + '"]:checked'); return el ? el.value : ''; };
   const note = document.getElementById('pf-note'), fail = (msg, id) => { note.textContent = msg; if (id) { const el = document.getElementById(id); if (el) el.focus(); } };
-  const sex = q('sex'), age = num('pf-age', 10, 100), h = num('pf-height', 130, 220), w = num('pf-weight', 35, 250), bf = num('pf-bf', 4, 60), gw = num('pf-goalw', 35, 250);
+  const sex = q('sex'), age = num('pf-age', 10, 100), h = num('pf-height', 130, 220), w = num('pf-weight', 35, 250), bf = num('pf-bf', 4, 60), gw = num('pf-goalw', 35, 250), sg = num('pf-steps', 1000, 40000);
   const td = Array.prototype.map.call(document.querySelectorAll('[data-change="trainday"]:checked'), x => +x.value);
   if (!sex) return fail('Choose an option for sex. It only sets the energy formula.', 'sex-male');
   if (age == null || Number.isNaN(age)) return fail('Enter your age in years.', 'pf-age');
@@ -2080,12 +2109,13 @@ function saveProfile() {
   if (h == null || Number.isNaN(h)) return fail('Enter your height in centimetres, between 130 and 220.', 'pf-height');
   if (w == null || Number.isNaN(w)) return fail('Enter your weight in kilograms, between 35 and 250.', 'pf-weight');
   if (Number.isNaN(bf)) return fail('Body fat should be a percentage between 4 and 60, or left empty.', 'pf-bf');
+  if (Number.isNaN(sg)) return fail('Step goal should be between 1,000 and 40,000, or left empty for the automatic goal.', 'pf-steps');
   if (Number.isNaN(gw)) return fail('Goal weight should be in kilograms, between 35 and 250, or left empty.', 'pf-goalw');
   if (gw != null && q('goal') !== 'recomp' && gw >= w) return fail('Your goal weight is not below your current weight. To hold weight and build muscle, choose Recomp.', 'pf-goalw');
   if (gw != null && gw < 18.5 * Math.pow(h / 100, 2)) return fail('That goal is below a healthy weight for your height (BMI 18.5). Pick ' + Math.ceil(18.5 * Math.pow(h / 100, 2)) + ' kg or more.', 'pf-goalw');
   if (td.length < 2) return fail('Pick at least two training days. Lifting is what tells your body to keep muscle while fat comes off.', 'td-1');
   const old = S.profile, now = Date.now(), goal = q('goal') || 'loss';
-  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, limits: Array.prototype.map.call(document.querySelectorAll('[data-change="limits"]:checked'), x => x.value), carbs: q('carbs') || 'moderate', wake: q('wake') || '6.5', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
+  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, limits: Array.prototype.map.call(document.querySelectorAll('[data-change="limits"]:checked'), x => x.value), carbs: q('carbs') || 'moderate', wake: q('wake') || '6.5', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), stepGoal: sg == null ? null : Math.round(sg / 100) * 100, pace: old && PACES[old.pace] ? old.pace : 'steady',
     kcalAdjust: old && old.goal === goal ? old.kcalAdjust || 0 : 0, lastAdjust: old && old.goal === goal ? old.lastAdjust || null : null, createdAt: old ? old.createdAt || now : now, updatedAt: now };
   if (old && programOf(old).join() !== programOf(np).join()) { S.state = Object.assign({}, S.state, { pointer: 0 }); persistState(); }
   const before = old ? targetsOf(old, S.days, todayStr()) : null;
@@ -2413,12 +2443,14 @@ const actions = {
   'onboard-done': () => { S.ui.onboard = false; go('today'); },
   'food-again': el => { if (guard()) return; const f = recentFoods()[+el.dataset.k]; if (f) addFood(f.n, f.k, f.p); },
   'bc-scan': () => { if (guard()) return; S.ui.addfood = true; scanBarcode(); },
+  'label-photo': () => { if (guard()) return; const inp = document.getElementById('label-file'); inp.value = ''; inp.click(); },
   'bc-look': () => { const el = document.getElementById('fx-code'); useBarcode(el ? el.value : ''); },
   'fx-pick': el => { const f = fxResults()[+el.dataset.k]; if (!f) return; S.ui.fxPick = f; S.draft['fx-g'] = String(f.g); render(); const g = document.getElementById('fx-g'); if (g) g.focus(); },
   'fx-add-g': () => { if (guard()) return; const f = S.ui.fxPick, g = num('fx-g', 1, 3000); if (!f || g == null || Number.isNaN(g)) { toast('Enter how many grams.'); return; } addFood(f.n + ', ' + Math.round(g) + ' g', f.k * g / 100, f.p * g / 100); S.ui.fxPick = null; S.draft['fx-q'] = ''; delete S.draft['fx-g']; },
   'fx-off': async () => { const q = (S.draft['fx-q'] || '').trim(); if (q.length < 2 || S.ui.fxBusy) return; S.ui.fxBusy = true; render();
     try { const list = await searchOFF(q); S.ui.fxOff = { q, list }; if (!list.length) toast('No products found. Try the brand and product name.'); } catch (e) { toast('Could not reach the product database. Check your connection.'); }
     S.ui.fxBusy = false; render(); },
+  min: el => { const u = uiPref(), k = 'min_' + el.dataset.k; u[k] = !u[k]; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); const c = document.getElementById(el.dataset.k); if (c) c.scrollIntoView({ block: 'start' }); },
   'edit-profile': () => { S.ui.editing = !S.ui.editing; S.ui.saved = null; render(); const el = document.getElementById(S.ui.editing ? 'setup-form' : 'setup-summary'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   jump: el => { if (el.dataset.to === 'plan') { go('plan'); return; } const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'import-later': () => { S.state = Object.assign({}, S.state, { importSkip: Date.now() }); persistState(); render(); },
@@ -2454,7 +2486,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.chart')) document.querySelectorAll('.tip').forEach(t => { t.style.display = 'none'; });
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-action]'); if (f) { e.preventDefault(); actions[f.dataset.action](f); } });
-document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
+document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.id === 'label-file') { readLabel(el.files && el.files[0]); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.draft) S.draft[el.id] = el.value; if (el.id === 'fx-q') { clearTimeout(fxT); fxT = setTimeout(() => { S.ui.fxPick = null; render(); }, 250); } });
 let fxT = 0;
 document.addEventListener('toggle', e => { const el = e.target; if (el && el.dataset && el.dataset.ui) S.ui[el.dataset.ui] = el.open; }, true);
