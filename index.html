@@ -141,6 +141,12 @@ details.card[open]>summary{margin-bottom:14px}
 .recipe .macro{font-size:13px;margin-top:6px}
 .recipe .alt{display:block;font-size:12.5px;color:var(--ink-3);margin-top:1px}
 .recipe .alt b{font-weight:600;color:var(--neon2,var(--accent))}
+.rs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rs .light{gap:4px}
+.rs .big{font:700 30px/1 var(--display);font-variant-numeric:tabular-nums}
+.rs .green .big{color:var(--good)} .rs .yellow .big{color:var(--warn)} .rs .red .big{color:var(--bad)}
+.jr{display:flex;flex-wrap:wrap;gap:6px}
+.jr label{min-height:36px;padding:6px 12px;font-size:13px}
 .tip-card{border-left:3px solid var(--neon2,var(--accent))}
 .tip-card p{font-size:15px}
 .fx-res{display:flex;flex-direction:column;gap:4px;margin:6px 0}
@@ -450,6 +456,41 @@ function macrosFor(kcal, t) {
 }
 
 /* ----- readiness: three lights from the watch numbers ----- */
+/* ----- Recovery, Strain and Sleep need: estimates from your own numbers, each compared with your 30-day normal ----- */
+function baseOf(days, date, key) { const v = lastVals(days, date, key, 1, 30); return v.length >= 4 ? median(v) : null; }
+function sleepNeedOf(days, date, p) {
+  const base = (p && p.sex === 'female') ? 8.25 : 8, prev = days[addDays(date, -1)] || {}, st = strainOf(prev);
+  let debt = 0; for (let k = 0; k < 3; k++) { const d = days[addDays(date, -k)] || {}; if (d.sleepH > 0) debt += Math.max(0, base - d.sleepH); }
+  return Math.min(base + 1.5, base + Math.max(0, (st || 0) - 10) * 0.05 + debt * 0.3);
+}
+function recoveryOf(days, date, p) {
+  const d = days[date] || {}, parts = [];
+  const hb = baseOf(days, date, 'hrv'), rb = baseOf(days, date, 'rhr'), need = sleepNeedOf(days, date, p);
+  if (d.hrv > 0 && hb) parts.push([clamp(50 + 150 * (d.hrv / hb - 1), 0, 100), 0.45]);
+  if (d.rhr > 0 && rb) parts.push([clamp(60 - 7 * (d.rhr - rb), 0, 100), 0.3]);
+  else if (d.rhr > 0) parts.push([60, 0.1]);
+  if (d.sleepH > 0) parts.push([clamp(100 * d.sleepH / need, 0, 100), 0.25]);
+  if (!parts.length) return null;
+  const w = parts.reduce((a, x) => a + x[1], 0), score = Math.round(parts.reduce((a, x) => a + x[0] * x[1], 0) / w);
+  return { score, zone: score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red', hrv: d.hrv, hb, need, partial: !(d.hrv > 0 && hb) };
+}
+function strainOf(d) {          // 0 to 21 on a curve: easy days add a lot, very hard days add little more
+  if (!d) return null;
+  let load = d.activeKcal > 0 ? d.activeKcal : 0;
+  if (!load) { load = (Array.isArray(d.workouts) ? d.workouts.reduce((a, w) => a + (w.kcal || w.min * 6), 0) : 0) + doneList(d).length * 250 + (d.steps > 0 ? d.steps * 0.04 : 0); }
+  return load > 0 ? Math.round(21 * (1 - Math.exp(-load / 773)) * 10) / 10 : null;
+}
+const strainTarget = z => (z === 'green' ? [14, 18] : z === 'yellow' ? [10, 14] : [5, 9]);
+const JOURNAL = [['alcohol', 'Alcohol'], ['caffeine', 'Caffeine after 2 pm'], ['lateMeal', 'Ate within 2 h of bed'], ['screens', 'Screens in bed'], ['stress', 'High stress'], ['lateWorkout', 'Trained late'], ['sick', 'Feeling unwell']];
+function journalInsights(days, today, n) {
+  const out = [];
+  JOURNAL.forEach(([k, label]) => {
+    const yes = [], no = [];
+    for (let i = 0; i < (n || 90); i++) { const date = addDays(today, -i), d = days[date]; if (!d || !d.journal) continue; const r = recoveryOf(days, date); if (!r) continue; (d.journal[k] ? yes : no).push(r.score); }
+    if (yes.length >= 3 && no.length >= 3) out.push({ k, label, diff: Math.round(mean(yes) - mean(no)), n: yes.length });
+  });
+  return out.sort((a, b) => a.diff - b.diff);
+}
 function readinessOf(days, today) {
   const t = days[today] || {}, y = days[addDays(today, -1)] || {};
   const sleep = { label: 'Sleep', state: 'none', note: 'Not logged' };
@@ -820,7 +861,7 @@ function niceTicks(min, max, count) {
 /* ----- Apple Health export: scans the XML as it streams past and keeps only daily totals ----- */
 function healthScanner(cutoff) {
   const P = '<Record type="HK', QT = 'QuantityTypeIdentifier', CT = 'CategoryTypeIdentifierSleepAnalysis"';
-  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {}, works = {};
+  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {}, works = {}, hrv = {};
   const sleepCut = addDays(cutoff, -1);        // a night starts the evening before the day it counts for
   let carry = '', kept = 0;
   const attr = (tag, name) => { const k = tag.indexOf(' ' + name + '="'); if (k < 0) return ''; const a = k + name.length + 3, b = tag.indexOf('"', a); return b < 0 ? '' : tag.slice(a, b); };
@@ -839,6 +880,7 @@ function healthScanner(cutoff) {
     else if (kind === 'ActiveEnergyBurned') tally(energy, tag, date, /kj/i.test(unit) ? v / KJ : v);     // only a fallback: the ring summary is what counts
     else if (kind === 'AppleExerciseTime') tally(exercise, tag, date, v);
     else if (kind === 'RestingHeartRate') { const c = rhr[date]; if (!c || start >= c.at) rhr[date] = { at: start, v }; }
+    else if (kind === 'HRV') { const c = hrv[date] || (hrv[date] = { s: 0, n: 0 }); if (v > 5 && v < 300) { c.s += v; c.n++; } }
     else if (kind === 'BodyFatPercentage') { const pc = v <= 1 ? v * 100 : v, c = fat[date]; if (!c || start < c.at) fat[date] = { at: start, v: pc }; }
     else if (kind === 'BodyMass') { const kg = /lb/i.test(unit) ? v * 0.45359237 : /st/i.test(unit) ? v * 6.35029318 : unit === 'g' ? v / 1000 : v, c = mass[date]; if (!c || start < c.at) mass[date] = { at: start, v: kg }; }
     kept++;
@@ -866,7 +908,7 @@ function healthScanner(cutoff) {
     for (;;) {
       const i = buf.indexOf(P, pos); if (i < 0) break;
       const t = i + P.length; let kind = '';
-      if (buf.startsWith(QT, t)) { const k = t + QT.length; kind = buf.startsWith('StepCount"', k) ? 'StepCount' : buf.startsWith('ActiveEnergyBurned"', k) ? 'ActiveEnergyBurned' : buf.startsWith('RestingHeartRate"', k) ? 'RestingHeartRate' : buf.startsWith('BodyMass"', k) ? 'BodyMass' : buf.startsWith('BodyFatPercentage"', k) ? 'BodyFatPercentage' : buf.startsWith('AppleExerciseTime"', k) ? 'AppleExerciseTime' : ''; }
+      if (buf.startsWith(QT, t)) { const k = t + QT.length; kind = buf.startsWith('StepCount"', k) ? 'StepCount' : buf.startsWith('ActiveEnergyBurned"', k) ? 'ActiveEnergyBurned' : buf.startsWith('RestingHeartRate"', k) ? 'RestingHeartRate' : buf.startsWith('BodyMass"', k) ? 'BodyMass' : buf.startsWith('BodyFatPercentage"', k) ? 'BodyFatPercentage' : buf.startsWith('HeartRateVariabilitySDNN"', k) ? 'HRV' : buf.startsWith('AppleExerciseTime"', k) ? 'AppleExerciseTime' : ''; }
       else if (buf.startsWith(CT, t)) kind = 'Sleep';
       if (!kind) { pos = t; continue; }
       const end = buf.indexOf('>', t); if (end < 0) break;
@@ -914,6 +956,7 @@ function healthScanner(cutoff) {
     for (const d in rhr) if (rhr[d].v >= 30 && rhr[d].v <= 130) day(d).rhr = Math.round(rhr[d].v);
     for (const d in mass) if (mass[d].v >= 30 && mass[d].v <= 300) day(d).weightKg = +mass[d].v.toFixed(1);
     for (const d in fat) if (fat[d].v >= 3 && fat[d].v <= 60) day(d).bodyFat = +fat[d].v.toFixed(1);
+    for (const d in hrv) if (hrv[d].n) day(d).hrv = Math.round(hrv[d].s / hrv[d].n);
     for (const d in works) { const l = Object.keys(works[d]).sort().map(k => works[d][k]).filter(w => w.min >= 3); if (l.length) day(d).workouts = l; }
     for (const d in sleep) {
       if (d < cutoff) continue;
@@ -974,7 +1017,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12c';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12d';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1187,7 +1230,8 @@ function verdictText(rd, tp) {
 function viewToday() {
   const p = prof(), today = todayStr(), days = daysView(), d = days[today] || {}, yd = days[addDays(today, -1)] || {};
   const t = targetsOf(p, days, today), tp = todayPlan(), rd = readinessOf(days, today);
-  const m = macrosFor(tp.type === 'train' ? t.trainK : t.restK, t);
+  const rcT = isExample() ? null : recoveryOf(days, today, p), ease = rcT && rcT.zone === 'red' && p.goal === 'loss' && !t.dietBreak ? rnd((t.tdee - t.avg) * 0.5, 10) : 0;
+  const m = macrosFor((tp.type === 'train' ? t.trainK : t.restK) + ease, t);
   const plan = mealPlanFor(today, m.kcal, m.p, p.diet, d.mealSwap, p.avoid, p.foodSwap);
   const eaten = plan.meals.filter(x => d.eaten && d.eaten[x.slot]);
   const eK = eaten.reduce((a, x) => a + x.kcal, 0), eP = eaten.reduce((a, x) => a + x.p, 0);
@@ -1200,16 +1244,22 @@ function viewToday() {
     ${p.name && !isExample() ? `<p class="hello">Hi ${esc(p.name)}</p>` : ''}
     <h1 class="call">${esc(tp.type === 'train' ? (tp.done && doneList(d).length > 1 ? doneList(d).length + ' sessions' : SESSIONS[tp.sid].name) : 'Rest day')}</h1>
     ${sub}
-    <div class="lights" role="group" aria-label="Readiness lights">${rd.lights.map(l => `<div class="light ${l.state}"><span class="lamp" aria-hidden="true"></span><span class="l-name">${l.label}</span><span class="l-note">${esc(l.note)}</span></div>`).join('')}</div>
-    <p class="verdict">${verdictText(rd, tp)}</p>
+    ${(() => { const rc = recoveryOf(days, today, p), stY = strainOf(days[addDays(today, -1)]), stT = strainOf(d), tg = rc ? strainTarget(rc.zone) : null, need = sleepNeedOf(days, today, p), wk = WAKE[p.wake || '6.5'] || 6.5, bed = wk + 24 - need - 0.25;
+      return `<div class="rs" role="group" aria-label="Recovery, strain and sleep">
+      <div class="light ${rc ? rc.zone : ''}"><span class="l-name">Recovery</span><span class="big">${rc ? rc.score + '%' : '—'}</span><span class="l-note">${rc ? (rc.partial ? 'add HRV for a full score' : rc.zone === 'green' ? 'push today' : rc.zone === 'yellow' ? 'train as planned' : 'go easy') : 'log sleep or heart rate'}</span></div>
+      <div class="light"><span class="l-name">Strain</span><span class="big">${stT != null ? stT.toFixed(1) : stY != null ? stY.toFixed(1) : '—'}</span><span class="l-note">${tg ? 'target ' + tg[0] + '–' + tg[1] : ''}${stT == null && stY != null ? ' · yesterday' : ''}</span></div>
+      <div class="light"><span class="l-name">Sleep need</span><span class="big">${fmtDur(need)}</span><span class="l-note">bed by ${hm(bed % 24)}</span></div></div>`; })()}
+    <p class="verdict">${(() => { const rc = isExample() ? null : recoveryOf(days, today, p); if (!rc) return verdictText(rd, tp); return rc.zone === 'red' ? 'Red recovery. ' + (tp.type === 'train' ? 'Do one set fewer on everything, or swap for a 30-minute walk.' : 'Rest and walk.') + (ease ? ' Today’s food is raised by ' + fmtE(ease) + ' ' + unit() + ' to help you recover.' : '') : rc.zone === 'yellow' ? 'Yellow recovery. Train as planned, no personal-best attempts.' : 'Green recovery. A good day to push: add a rep or go for a personal best.'; })()}</p>
   </header>
   <div class="stack">
     <div class="tiles">
-      <div class="tile"><div class="k">Energy</div><div class="v">${fmtE(m.kcal)}<small>${unit()}</small></div><div class="s">${eK ? fmtE(eK) + ' eaten' : tp.type === 'train' ? 'training day' : 'rest day'}</div></div>
-      <div class="tile"><div class="k">Protein</div><div class="v">${m.p}<small>g</small></div><div class="s">${eP ? eP + ' g eaten' : 'carbs ' + m.c + ', fat ' + m.f}</div></div>
+      ${(() => { const xk = (d.extra || []).reduce((a, x) => a + (x.k || 0), 0), xp = (d.extra || []).reduce((a, x) => a + (x.p || 0), 0), lk = m.kcal - eK - xk, lp = m.p - eP - xp;
+        return `<div class="tile"><div class="k">Energy left</div><div class="v">${fmtE(Math.abs(lk))}<small>${unit()}${lk < 0 ? ' over' : ''}</small></div><div class="s">of ${fmtE(m.kcal)}${ease ? ', eased for recovery' : ''}</div></div>
+      <div class="tile"><div class="k">Protein left</div><div class="v">${Math.max(0, lp)}<small>g</small></div><div class="s">of ${m.p} g</div></div>`; })()}
       <div class="tile"><div class="k">Steps</div><div class="v">${nf.format(t.stepGoal)}</div><div class="s">${yd.steps > 0 ? nf.format(yd.steps) + ' yesterday' : 'daily goal'}</div></div>
     </div>
     <section class="card tip-card"><div class="card-head"><h2>Tip of the day</h2></div><p>${esc(tipOf(today))}</p></section>
+    ${isExample() ? '' : `<details class="card" data-ui="journal"${S.ui.journal ? ' open' : ''}><summary><h2>Journal</h2><span class="right">${d.journal ? chip('good', 'Done') : chip('', 'Last night')}</span></summary><p class="note" style="margin:8px 0">Tick what happened yesterday evening. After a few weeks the app shows what moves your Recovery.</p><div class="seg jr">${JOURNAL.map(j => `<input type="checkbox" id="jr-${j[0]}" data-change="journal" data-k="${j[0]}"${d.journal && d.journal[j[0]] ? ' checked' : ''}><label for="jr-${j[0]}">${j[1]}</label>`).join('')}</div>${(() => { const ins = journalInsights(days, today).filter(x => Math.abs(x.diff) >= 3).slice(0, 3); return ins.length ? `<p class="note" style="margin-top:10px">${ins.map(x => esc(x.label) + ': Recovery ' + (x.diff < 0 ? x.diff : '+' + x.diff) + '%').join(' · ')}</p>` : ''; })()}</details>`}
     ${importNudge()}${checkinCard(today, d, days)}
     ${S.ai ? coachCard(d) : ''}
     ${trainCard(tp, p, d, t)}
@@ -1235,7 +1285,7 @@ function checkinCard(today, d, days) {
     <summary><h2>Watch check‑in</h2><span class="right">${logged ? chip('good', 'Logged') : chip('', 'To do')}</span></summary>
     <form data-action="save-checkin" novalidate>
       <p class="legend" style="margin-bottom:10px">This morning, from your Renpho scale and the Health app</p>
-      <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
+      <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
       <div class="ringday"><span class="legend" id="lg-ring">Rings from the Fitness app for</span><div class="seg" role="radiogroup" aria-labelledby="lg-ring">${radio('ringday', 'y', 'Yesterday', ringDay)}${radio('ringday', 't', 'Today', ringDay)}</div></div>
       <div class="grid2">${field('ci-steps', 'Steps', rd.steps || '', '', '8500', 'numeric')}${field('ci-active', 'Move', act, unit(), unit() === 'kJ' ? '2300' : '550', 'numeric')}${field('ci-ex', 'Exercise', rd.exerciseMin || '', 'min', '45', 'numeric')}</div>
       <div class="actions">${S.aiImages ? `<button type="button" class="btn" data-action="scan"${S.scan.busy ? ' disabled' : ''}>${S.scan.busy ? 'Reading…' : 'Fill from screenshots'}</button>` : ''}<button class="btn primary" type="submit">Save check-in</button><button type="button" class="btn quiet" data-action="go-import">Import from Apple Health</button></div>
@@ -1290,6 +1340,7 @@ function trainCard(tp, p, d, t) {
     ${(() => { const fz = finisherFor(tp.sid, p, todayStr()); return `<div class="bonus"><span class="legend">Bonus finisher ${chip('', 'Optional')}</span><ul class="rows"><li class="row"><input type="checkbox" class="check" id="ex-fin" data-change="ex-done" data-slot="finisher"${dn.finisher ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-fin">${esc(fz[0])}</label><div class="ex-dose">${esc(fz[1])} · about 100 to 150 ${unit() === 'kJ' ? 'kcal' : unit()}, not eaten back</div></div></li></ul></div>`; })()}
     <div class="actions">${tp.done ? `<button class="btn primary" data-action="another">Another session</button><button class="btn quiet" data-action="undo-session">Undo</button>` : `<button class="btn primary" data-action="finish">Finish session</button><button class="btn quiet" data-action="day-flag" data-k="restToday" data-v="1">Not today</button>`}</div></section>`;
 }
+const WAKE = { '5.5': 5.5, '6': 6, '6.5': 6.5, '7': 7, '7.5': 7.5, '8': 8 };
 const WINDOWS = { none: [7, 20], '12': [7.5, 19.5], '14': [9, 19], '16': [11, 19] };
 const hm = h => { const H = Math.floor(h), M = Math.round((h - H) * 60); return (H % 12 || 12) + ':' + String(M).padStart(2, '0') + (H < 12 ? ' am' : ' pm'); };
 function mealTimes(p) {
@@ -1474,6 +1525,22 @@ function compareCard(days, today, mode) {
     <div class="tablewrap"><table class="cmp"><thead><tr><th><span class="sr">Measure</span></th><th>${M.now}</th><th>${M.prev}</th><th>Change</th></tr></thead><tbody>${body}</tbody></table></div>
     <p class="note" style="margin-top:10px">${note}</p></section>`;
 }
+function monthlyReport(p, days, today) {
+  if (isExample()) return '';
+  const rec = [], strain = [], slp = [], need = []; let n = 0;
+  for (let i = 0; i < 30; i++) { const date = addDays(today, -i), d = days[date]; if (!d) continue; const r = recoveryOf(days, date, p); if (r) { rec.push(r.score); n++; } const s2 = strainOf(d); if (s2 != null) strain.push(s2); if (d.sleepH > 0) { slp.push(d.sleepH); need.push(sleepNeedOf(days, date, p)); } }
+  if (n < 5) return `<section class="card"><div class="card-head"><h2>Monthly report</h2></div><p class="note">Builds once you have five mornings with sleep or heart rate. Importing from Apple Health fills it straight away.</p></section>`;
+  const zones = rec.reduce((a, x) => { a[x >= 67 ? 0 : x >= 34 ? 1 : 2]++; return a; }, [0, 0, 0]), ins = journalInsights(days, today, 30), worst = ins.find(x => x.diff <= -5);
+  const sDiff = slp.length ? mean(slp) - mean(need) : null, ses = sessionsOver(days, addDays(today, -29), today), w0 = latestOn(days, addDays(today, -29), 'weightKg', 7), w1 = latestOn(days, today, 'weightKg', 7);
+  const habit = worst ? 'Cut back on “' + worst.label.toLowerCase() + '”: your Recovery runs ' + Math.abs(worst.diff) + '% lower after it.' : sDiff != null && sDiff < -0.5 ? 'Sleep is your lever: you average ' + fmtDur(-sDiff) + ' under your need. Aim for bed 30 minutes earlier.' : 'Keep doing what you are doing; add the Journal for sharper advice.';
+  return `<section class="card" id="monthly"><div class="card-head"><h2>Monthly report</h2><span class="meta">last 30 days</span></div><table class="kv"><tbody>
+    <tr><td>Recovery, average</td><td>${Math.round(mean(rec))}% · ${zones[0]} green, ${zones[1]} yellow, ${zones[2]} red</td></tr>
+    <tr><td>Strain, average</td><td>${strain.length ? mean(strain).toFixed(1) : '—'}</td></tr>
+    <tr><td>Sleep vs need</td><td>${sDiff == null ? '—' : (sDiff >= 0 ? '+' : '−') + fmtDur(Math.abs(sDiff)) + ' a night'}</td></tr>
+    <tr><td>Sessions</td><td>${ses}</td></tr>
+    <tr><td>Weight</td><td>${w0 && w1 ? (w1.v - w0.v >= 0 ? '+' : '−') + Math.abs(w1.v - w0.v).toFixed(1) + ' kg' : '—'}</td></tr></tbody></table>
+    <p class="remain">One habit to work on: ${esc(habit)}</p></section>`;
+}
 function viewProgress() {
   const p = prof(), today = todayStr(), days = daysView(), t = targetsOf(p, days, today), tr = trendOf(p, days, today);
   const w7 = lastVals(days, today, 'weightKg', 0, 6), st7 = lastVals(days, today, 'steps', 1, 7), sl7 = lastVals(days, today, 'sleepH', 0, 6);
@@ -1503,7 +1570,7 @@ function viewProgress() {
   const tick = (v, hi) => (v === 0 ? '0' : hi >= 10000 ? (v / 1000) + 'K' : nf.format(v));
   return `<header class="slab small">${slabTop(`<span>${p.goal === 'loss' ? 'Fat-loss phase' : 'Recomp phase'}</span>`)}<h1 class="call">Progress</h1>
     <p class="slab-sub">${isExample() ? 'Example numbers. Yours start with your first check-in.' : 'Trend over single days. One weigh-in means little, seven mean a lot.'}</p></header>
-  <div class="stack">
+  <div class="stack">${monthlyReport(p, days, today)}
     <div class="tiles two">
       <div class="tile"><div class="k">Weight, 7-day average</div><div class="v">${w7.length ? mean(w7).toFixed(1) : '–'}<small>kg</small></div><div class="s">${tr.delta != null ? (tr.delta <= 0 ? '−' : '+') + Math.abs(tr.delta).toFixed(1) + ' kg on last week' : w7.length + (w7.length === 1 ? ' weigh-in' : ' weigh-ins') + ' this week'}</div></div>
       <div class="tile"><div class="k">Sessions this week</div><div class="v">${done}<small>of ${planned}</small></div><div class="s">${PROGRAM_NAME[clamp(p.trainDays.length, 2, 6)].toLowerCase()}</div></div>
@@ -1579,6 +1646,7 @@ function viewProfile() {
       ${seg('Extra sets', 'extrasets', 'extraSets', 0, [['0', 'Standard'], ['1', '+1 on the big lifts'], ['2', '+1 on everything']])}
       ${seg('Lifting experience', 'level', 'level', 'beginner', [['beginner', 'Under a year'], ['intermediate', 'A year or more']])}
       ${seg('Favourite cuisine for lunch and dinner', 'cuisine', 'cuisine', 'any', [['any', 'Mix it up'], ['asian', 'Asian (Thai, Viet, Indonesian, Korean, Japanese, Indian)'], ['med', 'Mediterranean'], ['western', 'Western']])}
+      ${seg('Usual wake-up time', 'wake', 'wake', '6.5', [['5.5', '5:30'], ['6', '6:00'], ['6.5', '6:30'], ['7', '7:00'], ['7.5', '7:30'], ['8', '8:00']])}
       ${seg('Carbs', 'carbs', 'carbs', 'moderate', [['moderate', 'Moderate (recommended)'], ['higher', 'Higher carb'], ['lower', 'Lower carb']])}
       <p class="note" style="margin-top:-10px">Fat loss comes from total calories and protein, not the carb split. Moderate suits lifting best; higher carb if you train hard or long; lower carb only if it keeps you fuller. Protein stays the same in all three.</p>
       ${seg('Eating window (intermittent fasting)', 'window', 'window', 'none', [['none', 'No fasting'], ['12', '12:12'], ['14', '14:10'], ['16', '16:8']])}
@@ -1910,13 +1978,14 @@ function num(id, min, max) {
 function saveCheckin() {
   if (guard()) return;
   const today = todayStr(), ringDate = (S.draft.ringday || 'y') === 't' ? today : addDays(today, -1), kj = unit() === 'kJ';
-  const f = [['ci-weight', num('ci-weight', 30, 300), 'Weight'], ['ci-bf', num('ci-bf', 3, 60), 'Body fat'], ['ci-sleep-h', num('ci-sleep-h', 0, 16), 'Sleep hours'], ['ci-sleep-m', num('ci-sleep-m', 0, 59), 'Sleep minutes'], ['ci-rhr', num('ci-rhr', 30, 130), 'Resting heart rate'], ['ci-steps', num('ci-steps', 0, 100000), 'Steps'], ['ci-active', num('ci-active', 0, kj ? 25000 : 6000), 'Move'], ['ci-ex', num('ci-ex', 0, 600), 'Exercise minutes']];
+  const f = [['ci-weight', num('ci-weight', 30, 300), 'Weight'], ['ci-bf', num('ci-bf', 3, 60), 'Body fat'], ['ci-hrv', num('ci-hrv', 5, 300), 'HRV'], ['ci-sleep-h', num('ci-sleep-h', 0, 16), 'Sleep hours'], ['ci-sleep-m', num('ci-sleep-m', 0, 59), 'Sleep minutes'], ['ci-rhr', num('ci-rhr', 30, 130), 'Resting heart rate'], ['ci-steps', num('ci-steps', 0, 100000), 'Steps'], ['ci-active', num('ci-active', 0, kj ? 25000 : 6000), 'Move'], ['ci-ex', num('ci-ex', 0, 600), 'Exercise minutes']];
   const note = document.getElementById('ci-note'), bad = f.find(x => Number.isNaN(x[1]));
   if (bad) { S.scan.note = bad[2] + ' looks off. Check that number.'; note.textContent = S.scan.note; document.getElementById(bad[0]).focus(); return; }
   const v = {}; f.forEach(x => { v[x[0]] = x[1]; });
   const a = {}, b = {};
   if (v['ci-weight'] != null) a.weightKg = +v['ci-weight'].toFixed(1);
   if (v['ci-bf'] != null) a.bodyFat = +v['ci-bf'].toFixed(1);
+  if (v['ci-hrv'] != null) a.hrv = Math.round(v['ci-hrv']);
   if (v['ci-sleep-h'] != null || v['ci-sleep-m'] != null) a.sleepH = +((v['ci-sleep-h'] || 0) + (v['ci-sleep-m'] || 0) / 60).toFixed(2);
   if (v['ci-rhr'] != null) a.rhr = Math.round(v['ci-rhr']);
   if (v['ci-steps'] != null) b.steps = Math.round(v['ci-steps']);
@@ -1943,14 +2012,14 @@ function saveProfile() {
   if (gw != null && gw < 18.5 * Math.pow(h / 100, 2)) return fail('That goal is below a healthy weight for your height (BMI 18.5). Pick ' + Math.ceil(18.5 * Math.pow(h / 100, 2)) + ' kg or more.', 'pf-goalw');
   if (td.length < 2) return fail('Pick at least two training days. Lifting is what tells your body to keep muscle while fat comes off.', 'td-1');
   const old = S.profile, now = Date.now(), goal = q('goal') || 'loss';
-  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
+  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', wake: q('wake') || '6.5', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
     kcalAdjust: old && old.goal === goal ? old.kcalAdjust || 0 : 0, lastAdjust: old && old.goal === goal ? old.lastAdjust || null : null, createdAt: old ? old.createdAt || now : now, updatedAt: now };
   if (old && programOf(old).join() !== programOf(np).join()) { S.state = Object.assign({}, S.state, { pointer: 0 }); persistState(); }
   const before = old ? targetsOf(old, S.days, todayStr()) : null;
   S.profile = np; persistProfile();
   const today = todayStr();
   if ((!old && !(S.days[today] && S.days[today].weightKg > 0)) || (old && np.weightKg !== old.weightKg)) saveDay(today, { weightKg: np.weightKg }, true);
-  clearDraft(['pf-', 'sex', 'goal', 'lifestyle', 'equipment', 'level', 'diet', 'energy', 'traindays', 'avoid', 'shopday', 'people', 'extrasets', 'fitness', 'carbs', 'cuisine', 'window', 'cardio', 'pf-name']);
+  clearDraft(['pf-', 'sex', 'goal', 'lifestyle', 'equipment', 'level', 'diet', 'energy', 'traindays', 'avoid', 'shopday', 'people', 'extrasets', 'fitness', 'carbs', 'wake', 'cuisine', 'window', 'cardio', 'pf-name']);
   if (!old) { S.ui.onboard = true; toast('Your plan is ready. Pick your pace.'); go('plan'); return; }
   S.ui.editing = false; S.ui.saved = { avg: Math.round(before.avg), wk: before.weeklyKg }; render();
   const el = document.getElementById('your-numbers'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -2105,7 +2174,7 @@ async function healthText(file) {
   return { stream: raw.pipeThrough(new TextDecoderStream()), size: best.usize || best.csize * 12 };
 }
 const IMP_DAYS = { '3m': 90, '1y': 365, '2y': 730 };
-const IMPORT_FIELDS = [['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
+const IMPORT_FIELDS = [['hrv', 'HRV'], ['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
 async function importHealth(file) {
   if (guard() || S.imp.busy || !file) return;
   const imp = S.imp, today = todayStr(), scan = healthScanner(addDays(today, -(IMP_DAYS[S.draft.imprange] || 730)));
@@ -2285,6 +2354,7 @@ const actions = {
 };
 const changes = {
   radio: el => { S.draft[el.name] = el.value; if (el.name === 'ringday' || el.name === 'cmp' || el.name === 'grocweek') render(); },
+  journal: el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, j = Object.assign({}, d.journal); j[el.dataset.k] = el.checked; saveDay(today, { journal: j }, true); },
   cardio: () => { S.draft.cardio = Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value); },
   avoid: () => { S.draft.avoid = Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value); },
   groc: el => { const g = S.state.grocery && S.state.grocery.week === el.dataset.week ? Object.assign({}, S.state.grocery.got) : {}; if (el.checked) g[el.dataset.id] = true; else delete g[el.dataset.id];
