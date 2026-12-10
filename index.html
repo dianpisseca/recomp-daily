@@ -760,7 +760,9 @@ function scaleMeals(chosen, K, P) {
 function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   const n = dayNumber(date), sw = swaps || {}, ok = DIET_OK[diet] || DIET_OK.any, bad = avoidSet(avoid);
   const pool = slot => { const all = MEALS.filter(m => m.slot === slot && ok.includes(m.d)), fit = all.filter(m => !m.items.some(it => bad.has(it[0]))), base = fit.length ? fit : all, pref = cuisine && cuisine !== 'any' && (slot === 'l' || slot === 'd') ? base.filter(m => cuisineOf(m) === cuisine) : []; return pref.length >= 2 ? pref : base; };
-  const pick = (slot, off) => { const list = pool(slot); return list[(((n + off + (sw[slot] || 0)) % list.length) + list.length) % list.length]; };
+  const wk = Math.floor((n + 3) / 7), dow = ((n + 3) % 7 + 7) % 7;          // Monday-based weeks
+  const shuffled = (list, seed) => { const a = list.slice(); let x = (seed * 9301 + 49297) % 233280; for (let i = a.length - 1; i > 0; i--) { x = (x * 9301 + 49297) % 233280; const j = Math.floor(x / 233280 * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; };
+  const pick = (slot, off) => { const list = shuffled(pool(slot), wk * 7 + off + slot.charCodeAt(0)), k = dow + (sw[slot] || 0) + (list.length > 7 ? (wk * 3) % list.length : 0); return list[((k % list.length) + list.length) % list.length]; };
   const chosen = [['b', pick('b', 0)], ['l', pick('l', 2)], ['d', pick('d', 4)], ['s', pick('s', 1)]];
   if (!sw.d && chosen[1][1].items[0][0] === chosen[2][1].items[0][0]) { const list = pool('d'); chosen[2][1] = list[(list.indexOf(chosen[2][1]) + 1) % list.length]; }
   if (fswap && Object.keys(fswap).length) chosen.forEach(c => { if (c[1].items.some(it => fswap[it[0]])) c[1] = Object.assign({}, c[1], { items: c[1].items.map(it => swapItem(it, fswap[it[0]])) }); });
@@ -1025,7 +1027,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12h';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12i';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1450,7 +1452,7 @@ function fxBox() {
   const rec = recentFoods();
   return `${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
     <div class="actions" style="margin-top:8px"><button class="btn" data-action="label-photo">${S.ui.labelBusy ? 'Reading…' : 'Photo of the label'}</button><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" capture="environment" hidden>
-    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div><p class="note">iPhone: tap the box, then tap the scan icon (a small box with lines) at the top-right of the keyboard, or tap and hold the box and choose <b>Scan Text</b>. Point at the numbers under the barcode and tap Insert. If you don’t see it: Settings → General → Language &amp; Region → turn on Live Text (iPhone XS or newer). You can also just type the numbers.</p>` : ''}
+    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div>` : ''}
     <div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
     ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
@@ -1794,16 +1796,20 @@ function plansFor(dates) {
 }
 const PREP = ['chicken', 'thigh', 'beef', 'rump', 'salmon', 'barra', 'prawns', 'tofu', 'tempeh', 'tvp', 'rice', 'quinoa', 'pasta', 'noodles', 'potato', 'sweetpot', 'veg', 'lentils', 'chickpeas', 'blackbeans', 'egg'];
 function mealPrep(ahead) {
-  const p = prof(), start = shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, ahead), halves = [[0, 4], [4, 3]];
+  const p = prof(), start = shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, ahead), halves = { 1: [[0, 7]], 2: [[0, 4], [4, 3]], 3: [[0, 3], [3, 2], [5, 2]] }[p.prepN || 2] || [[0, 4], [4, 3]], which = p.prepWhich || 'ld';
   return halves.map(([off, n]) => { const dates = []; for (let i = 0; i < n; i++) dates.push(addDays(start, off + i)); const plans = plansFor(dates), tot = {}, meals = {};
-    plans.forEach(pl => pl.meals.forEach(m => { if (m.slot === 'l' || m.slot === 'd') { meals[m.name] = (meals[m.name] || 0) + 1; m.items.forEach(([id, a]) => { if (PREP.includes(id)) tot[id] = (tot[id] || 0) + a * (p.people || 1); }); } }));
+    plans.forEach(pl => pl.meals.forEach(m => { if ((which.includes('l') && m.slot === 'l') || (which.includes('d') && m.slot === 'd') || (which.includes('b') && m.slot === 'b')) { meals[m.name] = (meals[m.name] || 0) + 1; m.items.forEach(([id, a]) => { if (PREP.includes(id)) tot[id] = (tot[id] || 0) + a * (p.people || 1); }); } }));
     return { day: dates[0], n, cont: Object.keys(meals).reduce((a, k) => a + meals[k], 0) * (p.people || 1), meals, items: Object.keys(tot).map(id => ({ id, text: id === 'rice' || id === 'quinoa' ? Math.round(tot[id] * 0.4 / 10) * 10 + ' g dry (' + Math.round(tot[id] / 10) * 10 + ' g cooked)' : id === 'egg' ? Math.round(tot[id]) + '' : tot[id] >= 1000 ? (tot[id] / 1000).toFixed(1) + ' kg' : Math.round(tot[id] / 10) * 10 + ' g', name: FOOD[id][0].replace(', raw', '').replace(', drained', '') })) }; });
 }
 function prepCard(ahead) {
   const P = mealPrep(ahead);
-  return `<section class="card" id="prep"><div class="card-head"><h2>Meal prep</h2></div><p class="note">Two short cook-ups cover lunches and dinners. Weights are raw unless it says cooked.</p>
+  const p = prof();
+  return `<section class="card" id="prep"><div class="card-head"><h2>Meal prep</h2></div>
+    <div class="fset"><span class="legend">Cook-ups a week</span><div class="seg" role="radiogroup" aria-label="Cook-ups a week">${[['1', 'One big'], ['2', 'Two'], ['3', 'Three']].map(o => radio('prepn', o[0], o[1], String(p.prepN || 2))).join('')}</div></div>
+    <div class="fset" style="margin-top:8px"><span class="legend">What to prep</span><div class="seg" role="radiogroup" aria-label="What to prep">${[['ld', 'Lunch and dinner'], ['l', 'Lunches only'], ['d', 'Dinners only'], ['bld', 'Everything']].map(o => radio('prepw', o[0], o[1], p.prepWhich || 'ld')).join('')}</div></div>
+    <p class="note" style="margin-top:8px">Weights are raw unless it says cooked.${(p.prepN || 2) === 1 ? ' With one cook-up, freeze days 5 to 7 and move them to the fridge the night before.' : ''}</p>
     ${P.map(h => `<p class="ex-name" style="margin-top:12px">${esc(dateLabel(h.day, { weekday: 'long' }))}: ${h.n} days, ${h.cont} containers</p><ul class="plain">${h.items.map(it => `<li>${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}: ${esc(it.text)}</li>`).join('')}</ul><p class="note">${esc(Object.keys(h.meals).map(k => k + (h.meals[k] > 1 ? ' ×' + h.meals[k] : '')).join(' · '))}</p>`).join('')}
-    <p class="note" style="margin-top:8px">Cook proteins plain with salt and pepper, sauce them per meal. Keeps 4 days in the fridge; freeze anything past that. Breakfasts and snacks are quick, so they are not batch-cooked.</p></section>`;
+    <p class="note" style="margin-top:8px">Cook proteins plain with salt and pepper, sauce them per meal. Keeps 4 days in the fridge; freeze anything past that. Snacks are quick, so they are not batch-cooked.</p></section>`;
 }
 function groceryWeek(ahead) {
   const p = prof(), today = todayStr(), days = daysView(), t = targetsOf(p, days, today), prog = programOf(p);
@@ -2463,7 +2469,8 @@ const actions = {
   reload: reloadApp
 };
 const changes = {
-  radio: el => { S.draft[el.name] = el.value; if (el.name === 'ringday' || el.name === 'cmp' || el.name === 'grocweek' || el.name === 'liftk') render(); },
+  radio: el => { S.draft[el.name] = el.value; if (el.name === 'prepn' || el.name === 'prepw') { if (guard()) return; S.profile = Object.assign({}, S.profile, el.name === 'prepn' ? { prepN: +el.value } : { prepWhich: el.value }, { updatedAt: Date.now() }); persistProfile(); render(); const c = document.getElementById('prep'); if (c) c.scrollIntoView({ block: 'start' }); return; }
+  if (el.name === 'ringday' || el.name === 'cmp' || el.name === 'grocweek' || el.name === 'liftk') render(); },
   journal: el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, j = Object.assign({}, d.journal); j[el.dataset.k] = el.checked; saveDay(today, { journal: j }, true); },
   limits: () => { S.draft.limits = Array.prototype.map.call(document.querySelectorAll('[data-change="limits"]:checked'), x => x.value); },
   cardio: () => { S.draft.cardio = Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value); },
