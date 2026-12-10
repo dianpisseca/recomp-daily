@@ -141,6 +141,12 @@ details.card[open]>summary{margin-bottom:14px}
 .recipe .macro{font-size:13px;margin-top:6px}
 .recipe .alt{display:block;font-size:12.5px;color:var(--ink-3);margin-top:1px}
 .recipe .alt b{font-weight:600;color:var(--neon2,var(--accent))}
+.tip-card{border-left:3px solid var(--neon2,var(--accent))}
+.tip-card p{font-size:15px}
+.fx-res{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.fx-res .btn{justify-content:space-between;text-transform:none;letter-spacing:0;font-weight:600;font-size:13.5px;min-height:38px;clip-path:none;text-align:left}
+.fx-res .btn small{color:var(--ink-3);font-weight:500}
+.basics li{margin:4px 0;font-size:14px}
 .sets{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .setrow{display:grid;grid-template-columns:44px 1fr 1fr 48px;gap:6px;align-items:center}
 .setrow.nokg{grid-template-columns:44px 1fr 48px}
@@ -642,6 +648,15 @@ const MEALS = [
   { id: 'tofustirfry', slot: 'd', d: 'vegan', name: 'Tofu stir-fry with noodles', items: [['tofu', 250], ['veg', 250], ['noodles', 50]], how: 'Fry the tofu until golden, add vegetables, garlic, ginger and soy sauce, toss with the cooked noodles.' },
   { id: 'lentilbol', slot: 'd', d: 'vegan', name: 'Lentil bolognese', items: [['lentils', 150], ['tvp', 30], ['pasta', 60], ['passata', 200], ['veg', 100], ['oil', 5]], how: 'Soften onion and garlic in the oil, add lentils, TVP and passata with a splash of water, simmer 10 minutes, toss through the pasta.' },
   { id: 'tempehcurry', slot: 'd', d: 'vegan', name: 'Tempeh and chickpea coconut curry', items: [['tempeh', 150], ['chickpeas', 80], ['coconut', 80], ['veg', 150], ['rice', 100]], how: 'Fry the tempeh with curry paste, add chickpeas, vegetables and coconut milk, simmer 10 minutes. Serve over rice.' },
+  { id: 'thaibasil', slot: 'd', d: 'meat', c: 'asian', name: 'Thai basil chicken with rice', items: [['chicken', 160], ['rice', 200], ['veg', 150], ['oil', 7]], how: 'Stir-fry sliced chicken with garlic, chilli, soy and fish sauce, then the vegetables. Toss through a handful of Thai basil. Serve on rice.' },
+  { id: 'pho', slot: 'l', d: 'meat', c: 'asian', name: 'Vietnamese beef pho', items: [['rump', 130], ['noodles', 70], ['veg', 150]], how: 'Simmer stock with star anise, ginger and fish sauce. Pour over cooked rice noodles and thinly sliced raw beef so it cooks in the bowl. Add bean sprouts, herbs and lime.' },
+  { id: 'ricepaper', slot: 'l', d: 'fish', c: 'asian', name: 'Prawn rice-paper rolls', items: [['prawns', 160], ['noodles', 50], ['salad', 150], ['peanuts', 10]], how: 'Roll cooked prawns, vermicelli, lettuce, cucumber, mint and carrot in soaked rice paper. Dip in sweet chilli or hoisin with crushed peanuts.' },
+  { id: 'nasigoreng', slot: 'd', d: 'meat', c: 'asian', name: 'Indonesian nasi goreng with egg', items: [['chicken', 110], ['rice', 200], ['egg', 1], ['veg', 150], ['oil', 7]], how: 'Fry garlic, shallot and chilli, add chicken, then day-old rice, kecap manis and the vegetables. Top with a fried egg.' },
+  { id: 'teriyaki', slot: 'd', d: 'fish', c: 'asian', name: 'Teriyaki salmon rice bowl', items: [['salmon', 130], ['rice', 180], ['veg', 150]], how: 'Pan-sear the salmon, glaze with teriyaki for the last minute. Serve on rice with steamed greens and sesame.' },
+  { id: 'bibimbap', slot: 'd', d: 'meat', c: 'asian', name: 'Korean beef bibimbap', items: [['beef', 140], ['rice', 180], ['egg', 1], ['veg', 150], ['oil', 5]], how: 'Brown the mince with garlic, soy and gochujang. Arrange on rice with the vegetables and a fried egg; mix before eating.' },
+  { id: 'greencurry', slot: 'd', d: 'vegan', c: 'asian', name: 'Thai green curry with tofu', items: [['tofu', 200], ['coconut', 60], ['rice', 220], ['veg', 150]], how: 'Fry green curry paste, add light coconut milk, tofu and vegetables, simmer 8 minutes. Serve on rice.' },
+  { id: 'dal', slot: 'l', d: 'vegan', c: 'asian', name: 'Lentil and chickpea dal with rice', items: [['lentils', 200], ['chickpeas', 100], ['rice', 140], ['veg', 100]], how: 'Fry onion, garlic, ginger, cumin and turmeric. Add lentils, chickpeas, passata or water and simmer. Serve on rice with spinach.' },
+  { id: 'satay', slot: 'l', d: 'meat', c: 'asian', name: 'Chicken satay rice bowl', items: [['chicken', 150], ['pb', 15], ['rice', 170], ['salad', 100]], how: 'Grill skewered chicken. Thin peanut butter with soy, lime and chilli for the sauce. Serve with rice and cucumber.' },
   { id: 'yogberries', slot: 's', d: 'veg', name: 'Yoghurt and berries', items: [['yog', 200], ['berries', 80]], how: 'Straight from the tub.' },
   { id: 'shake', slot: 's', d: 'veg', name: 'Protein shake and a banana', items: [['whey', 30], ['banana', 120]], how: 'Shake the protein with water. Banana on the side.' },
   { id: 'cottagecakes', slot: 's', d: 'veg', name: 'Cottage cheese on rice cakes', items: [['cottage', 150], ['ricecake', 2]], how: 'Spread, add pepper or chilli flakes.' },
@@ -654,6 +669,9 @@ const AVOID = { dairy: ['milk', 'yog', 'cottage', 'feta', 'parmesan', 'whey'], e
   seafood: ['salmon', 'smsalmon', 'tuna', 'barra', 'prawns'], nuts: ['almonds', 'peanuts', 'pb'], soy: ['tofu', 'tempeh', 'tvp', 'edamame', 'soymilk'], gluten: ['bread', 'wrap', 'pasta'] };
 const AVOID_NAME = { dairy: 'Dairy', eggs: 'Eggs', chicken: 'Chicken', redmeat: 'Red meat', seafood: 'Seafood', nuts: 'Nuts', soy: 'Soy', gluten: 'Gluten' };
 const avoidSet = avoid => { const out = new Set(); (avoid || []).forEach(k => (AVOID[k] || []).forEach(id => out.add(id))); return out; };
+const CUISINE_OF = { stirfry: 'asian', tofustirfry: 'asian', eggfriedrice: 'asian', prawnnoodle: 'asian', curry: 'asian', barramundi: 'asian', tofubowl: 'asian', tempehcurry: 'asian', chickenrice: 'asian',
+  chickenquinoa: 'med', shakshuka: 'med', salmon: 'med', lentilbol: 'med', tempehsalad: 'med', bolognese: 'med', tunawrap: 'western', burrito: 'western', veganburrito: 'western', eggsandwich: 'western', steak: 'western' };
+const cuisineOf = m => m.c || CUISINE_OF[m.id] || '';
 const DIET_OK = { any: ['meat', 'fish', 'veg', 'vegan'], pesc: ['fish', 'veg', 'vegan'], veg: ['veg', 'vegan'], vegan: ['vegan'] };
 function macrosOfItems(items) {
   let k = 0, p = 0, c = 0, f = 0;
@@ -688,9 +706,9 @@ function scaleMeals(chosen, K, P) {
     return Object.assign({ slot, id: m.id, name: m.name, how: m.how, items }, macrosOfItems(items));
   });
 }
-function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap) {
+function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   const n = dayNumber(date), sw = swaps || {}, ok = DIET_OK[diet] || DIET_OK.any, bad = avoidSet(avoid);
-  const pool = slot => { const all = MEALS.filter(m => m.slot === slot && ok.includes(m.d)), fit = all.filter(m => !m.items.some(it => bad.has(it[0]))); return fit.length ? fit : all; };
+  const pool = slot => { const all = MEALS.filter(m => m.slot === slot && ok.includes(m.d)), fit = all.filter(m => !m.items.some(it => bad.has(it[0]))), base = fit.length ? fit : all, pref = cuisine && cuisine !== 'any' && (slot === 'l' || slot === 'd') ? base.filter(m => cuisineOf(m) === cuisine) : []; return pref.length >= 2 ? pref : base; };
   const pick = (slot, off) => { const list = pool(slot); return list[(((n + off + (sw[slot] || 0)) % list.length) + list.length) % list.length]; };
   const chosen = [['b', pick('b', 0)], ['l', pick('l', 2)], ['d', pick('d', 4)], ['s', pick('s', 1)]];
   if (!sw.d && chosen[1][1].items[0][0] === chosen[2][1].items[0][0]) { const list = pool('d'); chosen[2][1] = list[(list.indexOf(chosen[2][1]) + 1) % list.length]; }
@@ -947,7 +965,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12b';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -963,7 +981,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const dateLabel = (s, o) => parseYmd(s).toLocaleDateString('en-AU', o);
 const val = (id, v) => (S.draft[id] != null ? S.draft[id] : (v == null ? '' : v));
 const normState = s => ({ prs: (s && s.prs) || {}, importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
-const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', window: 'none', cardio: 'walk', foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
+const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', cuisine: 'any', window: 'none', cardio: 'walk', foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
 
 function buildExample(today) {
   const wd = parseYmd(today).getDay();
@@ -1174,7 +1192,7 @@ function viewToday() {
     <h1 class="call">${esc(tp.type === 'train' ? (tp.done && doneList(d).length > 1 ? doneList(d).length + ' sessions' : SESSIONS[tp.sid].name) : 'Rest day')}</h1>
     ${sub}
     <div class="lights" role="group" aria-label="Readiness lights">${rd.lights.map(l => `<div class="light ${l.state}"><span class="lamp" aria-hidden="true"></span><span class="l-name">${l.label}</span><span class="l-note">${esc(l.note)}</span></div>`).join('')}</div>
-    <p class="verdict">${verdictText(rd, tp)}</p>
+    <p class="verdict">${verdictText(rd, tp)}</p>${isExample() ? '' : `<p class="slab-sub" style="margin-top:4px"><button class="btn sm" data-action="go" data-to="plan">Plan, pace and in vs out</button></p>`}
   </header>
   <div class="stack">
     <div class="tiles">
@@ -1182,6 +1200,7 @@ function viewToday() {
       <div class="tile"><div class="k">Protein</div><div class="v">${m.p}<small>g</small></div><div class="s">${eP ? eP + ' g eaten' : 'carbs ' + m.c + ', fat ' + m.f}</div></div>
       <div class="tile"><div class="k">Steps</div><div class="v">${nf.format(t.stepGoal)}</div><div class="s">${yd.steps > 0 ? nf.format(yd.steps) + ' yesterday' : 'daily goal'}</div></div>
     </div>
+    <section class="card tip-card"><div class="card-head"><h2>Tip of the day</h2></div><p>${esc(tipOf(today))}</p></section>
     ${importNudge()}${checkinCard(today, d, days)}
     ${S.ai ? coachCard(d) : ''}
     ${trainCard(tp, p, d, t)}
@@ -1248,6 +1267,15 @@ function trainCard(tp, p, d, t) {
     ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}${x && x.prs && x.prs.length ? ` <span class="pr">★ ${x.prs.length} PB</span>` : ''}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
     ${tp.done ? '' : `<div class="legend">Session type</div><div class="seg pick" role="radiogroup" aria-label="Session type">${Object.keys(SESSIONS).map(k => `<input type="radio" name="sesspick" id="sp-${k}" value="${k}" data-change="sesspick"${k === tp.sid ? ' checked' : ''}><label for="sp-${k}">${esc(SESSIONS[k].name)}${k === tp.rot ? ' ★' : ''}</label>`).join('')}</div><p class="note" style="margin:-4px 0 8px">★ is next in your rotation. Pick another type and the rotation waits for you.</p>`}
     <p class="note" style="margin-bottom:6px">${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log each set and tap ✓ to start the rest timer. When your best set hits the top of the rep range, the weight goes up next time.</p>
+    ${p.equipment === 'gym' || p.equipment === 'db' || p.fitness === 'new' || p.level === 'beginner' ? `<details class="recipe" data-ui="basics"${S.ui.basics != null ? (S.ui.basics ? ' open' : '') : (p.fitness === 'new' && phaseOf(p, todayStr()).wk < 2 ? ' open' : '')}><summary>Gym basics for beginners</summary><ul class="basics">
+      ${p.equipment === 'gym' ? '<li><b>Bar weights:</b> a standard Olympic barbell is 20 kg; a women’s bar is 15 kg; EZ curl bars about 7 to 10 kg; Smith-machine bars vary (often 7 to 15 kg, check the label). The kg shown on the bar lifts includes the bar.</li><li><b>Loading plates:</b> (target − bar) ÷ 2 per side. 40 kg on a 20 kg bar = 10 kg each side. Always use clips.</li><li><b>Machines:</b> the pin number is the stack weight; numbers vary by brand, so log what the stack says.</li>' : ''}
+      ${p.equipment === 'db' ? '<li><b>Dumbbells:</b> the kg shown is for each dumbbell unless it says one dumbbell.</li>' : ''}
+      <li><b>Warm up:</b> 5 minutes easy cardio, then 1 to 2 light sets of the first lift (empty bar or half the weight).</li>
+      <li><b>Form first:</b> slow 2 to 3 second lowering, full range, no bouncing. If form breaks, the set is over.</li>
+      <li><b>How hard:</b> finish each set with 2 or 3 reps left in the tank. Soreness for 1 to 2 days is normal; sharp or joint pain is not: stop.</li>
+      <li><b>Breathing:</b> breathe in before the hard part, out as you push. Don’t hold your breath for long.</li>
+      <li><b>Rest:</b> 2 to 3 minutes on the big lifts, 60 to 90 s on the rest. The timer starts when you tick a set.</li>
+      <li><b>Gym manners:</b> wipe down benches, re-rack weights, and ask “how many sets left?” to share equipment.</li></ul></details>` : ''}
     <ul class="rows">${rows}</ul>
     ${(() => { const fz = finisherFor(tp.sid, p, todayStr()); return `<div class="bonus"><span class="legend">Bonus finisher ${chip('', 'Optional')}</span><ul class="rows"><li class="row"><input type="checkbox" class="check" id="ex-fin" data-change="ex-done" data-slot="finisher"${dn.finisher ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-fin">${esc(fz[0])}</label><div class="ex-dose">${esc(fz[1])} · about 100 to 150 ${unit() === 'kJ' ? 'kcal' : unit()}, not eaten back</div></div></li></ul></div>`; })()}
     <div class="actions">${tp.done ? `<button class="btn primary" data-action="another">Another session</button><button class="btn quiet" data-action="undo-session">Undo</button>` : `<button class="btn primary" data-action="finish">Finish session</button><button class="btn quiet" data-action="day-flag" data-k="restToday" data-v="1">Not today</button>`}</div></section>`;
@@ -1257,6 +1285,44 @@ const hm = h => { const H = Math.floor(h), M = Math.round((h - H) * 60); return 
 function mealTimes(p) {
   const w = WINDOWS[p.window] || WINDOWS.none, s = w[0], e = w[1];
   return { b: hm(s), l: hm(s + (e - s) * 0.42), s: hm(s + (e - s) * 0.68), s2: hm(s + (e - s) * 0.55), d: hm(e - 0.5), x: 'any time' };
+}
+const TIPS = ['Protein keeps you fuller for longer than carbs or fat, which is why every meal here is built around it.', 'Eat your vegetables first: the fibre and water fill you up for very few calories.',
+  'Thirsty often feels like hungry. Have a big glass of water before reaching for a snack.', 'Sleep under six hours raises hunger hormones the next day. An early night is a fat-loss tool.',
+  'The scale can swing 1 to 2 kg a day from water and salt. Only the 7-day average tells the truth.', 'Liquid calories add up fast: a large latte or a juice can be 200 to 300 kcal.',
+  'Weigh oil with a spoon: a free pour is often 3 tablespoons, about 360 kcal.', 'Lifting tells your body to keep muscle while you are eating less. Never skip it in a cut.',
+  'Walking is the easiest extra burn: 1,000 steps is roughly 40 to 50 kcal and costs no recovery.', 'Fruit is not the enemy: whole fruit is filling and full of fibre. Juice is the problem.',
+  'Plan your treats. A planned 200 kcal treat beats an unplanned 900 kcal blow-out.', 'Alcohol pauses fat burning while your liver clears it, and it lowers your guard with food.',
+  'Cook rice and chicken in bulk on Sunday and the week is half-prepped.', 'Spices, herbs, mustard, vinegar, chilli, lemon and soy add flavour for almost no calories.',
+  'Hit your protein first each day; carbs and fat can flex around it.', 'Eating slowly gives your stomach 20 minutes to tell your brain it is full.',
+  'High-volume foods (salad, soup, berries, popcorn) let you eat more for the same calories.', 'Two bad days do not undo two good weeks. The next meal is a fresh start.',
+  'Creatine monohydrate (3 to 5 g a day) is the best-studied gym supplement. Water weight up, strength up.', 'Weekends often erase the weekday deficit. Keep the same breakfast and protein on Saturday.',
+  'Fibre goal: about 25 to 30 g a day from vegetables, fruit, oats and legumes. It helps fullness and gut health.', 'Weigh yourself after the toilet, before eating, same time each morning.',
+  'Sauces hide calories: mayo, aioli and creamy dressings run 80 to 100 kcal per tablespoon.', 'Greek yoghurt, cottage cheese, eggs, tuna and chicken are the cheapest protein per calorie in an Aussie supermarket.',
+  'Bored hunger passes in 10 to 15 minutes. Go for a short walk and check again.', 'Progress you cannot see on the scale shows in your waist, your lifts and your clothes.'];
+const tipOf = date => TIPS[((dayNumber(date) % TIPS.length) + TIPS.length) % TIPS.length];
+const GENERIC = [['Apple', 52, 0.3, 150], ['Banana', 89, 1.1, 120], ['Mandarin', 53, 0.8, 80], ['Orange', 47, 0.9, 140], ['Grapes', 69, 0.7, 100], ['Mango', 60, 0.8, 200], ['Watermelon', 30, 0.6, 250],
+  ['Strawberries', 32, 0.7, 150], ['Blueberries', 57, 0.7, 100], ['Pear', 57, 0.4, 170], ['Kiwi fruit', 61, 1.1, 75], ['Pineapple', 50, 0.5, 150], ['Avocado', 160, 2, 70], ['Cooked white rice', 130, 2.7, 180],
+  ['Cooked pasta', 158, 5.8, 200], ['White bread', 265, 9, 35], ['Cheddar cheese', 403, 25, 25], ['Potato chips (crisps)', 536, 7, 45], ['Hot chips (fries)', 312, 3.4, 150], ['Milk chocolate', 535, 7.6, 30],
+  ['Dark chocolate', 546, 5, 20], ['Ice cream', 207, 3.5, 100], ['Roast chicken, with skin', 239, 27, 150], ['Cooked beef steak', 271, 25, 150], ['Almonds', 590, 21, 30], ['Peanut butter', 600, 25, 20],
+  ['Full-cream milk', 64, 3.3, 250], ['Greek yoghurt, full fat', 97, 9, 170], ['Hummus', 250, 7, 30], ['Cooked egg noodles', 138, 4.5, 200], ['Corn chips', 500, 7, 40], ['Popcorn, air-popped', 387, 13, 25]]
+  .map(x => ({ n: x[0], k: x[1], p: x[2], g: x[3], src: 'generic' }));
+function localFoods(q) {
+  q = q.toLowerCase().trim(); if (q.length < 2) return [];
+  const own = Object.keys(FOOD).filter(id => FOOD[id][1] === 'g' || FOOD[id][1] === 'ml').map(id => ({ n: FOOD[id][0], k: FOOD[id][2], p: FOOD[id][3], g: 100, src: 'plan' }));
+  return GENERIC.concat(own).filter(f => f.n.toLowerCase().includes(q)).slice(0, 8);
+}
+async function searchOFF(q) {      // Open Food Facts: free, open database with Australian supermarket products
+  const u = 'https://au.openfoodfacts.org/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,serving_quantity';
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json();
+  return (j.products || []).map(x => ({ n: [x.brands && String(x.brands).split(',')[0], x.product_name].filter(Boolean).join(' '), k: +(x.nutriments && (x.nutriments['energy-kcal_100g'] || (x.nutriments['energy_100g'] ? x.nutriments['energy_100g'] / KJ : 0))) || 0, p: +(x.nutriments && x.nutriments.proteins_100g) || 0, g: Math.round(+x.serving_quantity) || 100, src: 'off' })).filter(x => x.n && x.k > 0).slice(0, 10);
+}
+const fxResults = () => { const q = S.draft['fx-q'] || ''; return (S.ui.fxOff && S.ui.fxOff.q === q ? S.ui.fxOff.list : []).concat(localFoods(q)); };
+function fxBox() {
+  const pick = S.ui.fxPick, res = fxResults(), q = S.draft['fx-q'] || '';
+  return `<div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" placeholder="e.g. mandarin, Tim Tam, Chobani" value="${esc(q)}"></div>
+    <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
+    ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
+    ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}`;
 }
 const QUICK = [['Coffee with milk', 60, 3], ['Protein bar', 200, 20], ['Banana', 105, 1], ['Chocolate bar', 230, 3], ['Slice of pizza', 285, 12], ['Burger meal', 950, 35], ['Sushi roll, 8 pieces', 350, 12], ['Chicken kebab', 700, 40], ['Beer, 375 ml', 150, 1], ['Glass of wine', 125, 0], ['Bubble tea', 300, 2], ['Muffin', 420, 6]];
 const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack', s2: 'Second snack', x: 'Top-up' };
@@ -1270,7 +1336,10 @@ function eatCard(plan, d, m) {
   const later = plan.meals.filter(x => !(d.eaten && d.eaten[x.slot])).reduce((a, x) => a + x.kcal, 0);
   const advice = !xk ? '' : left < 0 ? 'You are ' + fmtE(-left) + ' ' + unit() + ' over today. No need to make it up by starving tomorrow: just get back on plan.' : later > left + 50 ? 'Your remaining meals come to ' + fmtE(later) + ': trim about ' + fmtE(later - left) + ' ' + unit() + ', e.g. skip the snack or halve the carbs at dinner, and keep the protein.' : 'Still on track for today.';
   const addCard = `<details class="recipe" data-ui="addfood"${S.ui.addfood ? ' open' : ''}><summary>Add something else you ate</summary>
+      ${fxBox()}
+      <p class="legend" style="margin-top:10px">Or a quick pick</p>
       <div class="quick">${QUICK.map((q, k) => `<button class="btn" data-action="food-quick" data-k="${k}">${esc(q[0])} · ${fmtE(q[1])}</button>`).join('')}</div>
+      <p class="legend" style="margin-top:10px">Or type it in</p>
       <div class="grid3">${field('fx-name', 'What', '', '', 'e.g. Lunch out', 'text')}${field('fx-k', 'Energy', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
       <div class="actions"><button class="btn primary" data-action="food-add">Add</button></div></details>
     ${ex.length ? `<ul class="extra-list">${ex.map((x, k) => `<li><span>${esc(x.n)}</span><span>${fmtE(x.k)} ${unit()} · ${x.p} g <button class="btn quiet sm" data-action="food-del" data-k="${k}" aria-label="Remove ${esc(x.n)}">✕</button></span></li>`).join('')}</ul>` : ''}
@@ -1308,7 +1377,7 @@ function viewWeek() {
   const p = prof(), today = todayStr(), days = daysView(), t = targetsOf(p, days, today), rows = weekRows();
   const planned = rows.filter(r => r.type === 'train' || r.type === 'missed').length, done = rows.filter(r => r.done).length;
   const body = rows.map(r => {
-    const m = macrosFor(r.type === 'train' ? t.trainK : t.restK, t), plan = mealPlanFor(r.date, m.kcal, m.p, p.diet, (days[r.date] || {}).mealSwap, p.avoid, p.foodSwap);
+    const m = macrosFor(r.type === 'train' ? t.trainK : t.restK, t), plan = mealPlanFor(r.date, m.kcal, m.p, p.diet, (days[r.date] || {}).mealSwap, p.avoid, p.foodSwap, p.cuisine);
     const label = r.type === 'train' ? (r.all && r.all.length > 1 ? r.all.map(x => SESSIONS[x].name).join(' + ') : SESSIONS[r.sid].name) : r.type === 'missed' ? 'Missed' : r.type === 'pre' ? 'Not started' : 'Rest';
     const detail = r.type === 'train'
       ? `<ul class="plain">${sessionItems(r.sid, p, r.date).map(it => `<li>${esc(it.name)} <span class="meta">${it.timed ? it.sets + ' rounds' : it.sets + ' × ' + it.range[0] + '–' + it.range[1]}</span></li>`).join('')}</ul>`
@@ -1449,7 +1518,7 @@ function viewProfile() {
   if (!ex) {
     const today = todayStr(), t = targetsOf(sp, S.days, today), a = macrosFor(t.trainK, t), b = macrosFor(t.restK, t);
     const dv = S.ui.saved, df = dv ? [dv.avg !== Math.round(t.avg) ? 'daily target ' + fmtE(dv.avg) + ' → ' + fmtE(t.avg) + ' ' + unit() : '', Math.abs(dv.wk - t.weeklyKg) >= 0.05 ? 'pace ' + dv.wk.toFixed(1) + ' → ' + t.weeklyKg.toFixed(1) + ' kg a week' : ''].filter(Boolean) : [];
-    numbers = `<section class="card sheet${dv ? ' flash' : ''}" id="your-numbers"><div class="card-head"><h2>Your numbers</h2><button class="btn" data-action="go" data-to="plan">Timeline</button></div>${dv ? `<p class="diff">Saved. ${df.length ? 'Changed: ' + esc(df.join(', ')) + '.' : 'Your targets stay the same.'}</p><div class="actions" style="margin:-4px 0 12px"><button class="btn primary" data-action="go" data-to="plan">See timeline</button><button class="btn" data-action="go" data-to="today">Go to Today</button></div>` : ''}<table class="kv"><tbody>
+    numbers = `<section class="card sheet${dv ? ' flash' : ''}" id="your-numbers"><div class="card-head"><h2>Your energy</h2><button class="btn" data-action="go" data-to="plan">Plan &amp; pace</button></div>${dv ? `<p class="diff">Saved. ${df.length ? 'Changed: ' + esc(df.join(', ')) + '.' : 'Your targets stay the same.'}</p><div class="actions" style="margin:-4px 0 12px"><button class="btn primary" data-action="go" data-to="plan">See timeline</button><button class="btn" data-action="go" data-to="today">Go to Today</button></div>` : ''}<table class="kv"><tbody>
       <tr><td>Resting burn</td><td>${fmtE(t.bmr)} ${unit()}</td></tr>
       <tr><td>Maintenance estimate${t.watch ? ', formula blended with ' + t.watchDays + ' days of Move data' : ', from the formula'}</td><td>${fmtE(t.tdee)} ${unit()}</td></tr>
       <tr><td>Daily average target</td><td>${fmtE(t.avg)} ${unit()}</td></tr>
@@ -1474,7 +1543,7 @@ function viewProfile() {
         <tr><td>Equipment · cardio</td><td>${{ gym: 'Full gym', db: 'Dumbbells', bw: 'Bodyweight', band: 'Resistance bands' }[sp.equipment]} · ${{ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' }[sp.cardio || 'walk']}</td></tr>
         <tr><td>Food</td><td>${{ any: 'Everything', pesc: 'Pescatarian', veg: 'Vegetarian', vegan: 'Vegan' }[sp.diet]}, ${sp.carbs || 'moderate'} carb${sp.window && sp.window !== 'none' ? ', ' + sp.window + ' h fast' : ''}${(sp.avoid || []).length ? ', no ' + esc(sp.avoid.map(k => AVOID_NAME[k].toLowerCase()).join(', ')) : ''}</td></tr>
         <tr><td>Groceries</td><td>${DN[sp.shopDay == null ? 6 : sp.shopDay]}s, for ${sp.people || 1}</td></tr></tbody></table></details></section>`;
-  const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['setup-summary', 'Details'], ['your-numbers', 'Numbers'], ['health-import', 'Health import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
+  const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['plan', 'Plan & pace'], ['setup-summary', 'Details'], ['your-numbers', 'Energy'], ['health-import', 'Health import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
   return `<header class="slab small">${slabTop('<span>Your plan settings</span>')}<h1 class="call">${ex ? 'Set up' : sp.name ? 'Hi ' + esc(sp.name) : 'Profile'}</h1>
     <p class="slab-sub">${ex ? 'A minute of answers and the plan is yours.' : 'Your details, numbers, Health import and data. Tap Edit to change anything; the plan recalculates.'}</p></header>
   <div class="stack">
@@ -1496,6 +1565,7 @@ function viewProfile() {
       ${seg('Cardio you enjoy', 'cardio', 'cardio', 'walk', [['walk', 'Walking'], ['swim', 'Swimming'], ['cycle', 'Cycling'], ['run', 'Running']])}
       ${seg('Extra sets', 'extrasets', 'extraSets', 0, [['0', 'Standard'], ['1', '+1 on the big lifts'], ['2', '+1 on everything']])}
       ${seg('Lifting experience', 'level', 'level', 'beginner', [['beginner', 'Under a year'], ['intermediate', 'A year or more']])}
+      ${seg('Favourite cuisine for lunch and dinner', 'cuisine', 'cuisine', 'any', [['any', 'Mix it up'], ['asian', 'Asian (Thai, Viet, Indonesian, Korean, Japanese, Indian)'], ['med', 'Mediterranean'], ['western', 'Western']])}
       ${seg('Carbs', 'carbs', 'carbs', 'moderate', [['moderate', 'Moderate (recommended)'], ['higher', 'Higher carb'], ['lower', 'Lower carb']])}
       <p class="note" style="margin-top:-10px">Fat loss comes from total calories and protein, not the carb split. Moderate suits lifting best; higher carb if you train hard or long; lower carb only if it keeps you fuller. Protein stays the same in all three.</p>
       ${seg('Eating window (intermittent fasting)', 'window', 'window', 'none', [['none', 'No fasting'], ['12', '12:12'], ['14', '14:10'], ['16', '16:8']])}
@@ -1582,6 +1652,7 @@ function viewGrocery() {
     <p class="slab-sub">Everything for your meals ${esc(dateLabel(g.start, lab))} to ${esc(dateLabel(g.end, lab))}${(p.people || 1) > 1 ? ', for ' + p.people + ' people' : ''}. ${got ? got + ' of ' + n + ' ticked.' : n + ' items.'}</p></header>
   <div class="stack">
     <div class="fset"><div class="seg" role="radiogroup" aria-label="Which week">${radio('grocweek', 'this', 'Since ' + esc(dateLabel(shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, false), { weekday: 'short', day: 'numeric' })), ahead ? 'next' : 'this')}${radio('grocweek', 'next', 'Next shop, ' + esc(dateLabel(shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, true), { weekday: 'short', day: 'numeric' })), ahead ? 'next' : 'this')}</div></div>
+    ${S.ui.onboard ? `<section class="card"><p>Shop for this list, then you are set. Your first session and meals are on Today.</p><div class="actions"><button class="btn primary" data-action="onboard-done">Start today</button></div></section>` : ''}
     <section class="card groc">${g.list.map(a => `<h3>${a.title}</h3>${a.items.map(it => `<label class="row${st[it.id] ? ' got' : ''}"><input type="checkbox" data-change="groc" data-id="${it.id}" data-week="${g.start}"${st[it.id] ? ' checked' : ''}><span class="nm">${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}</span><span class="amt">${esc(it.text)}</span>${groceryAlts(it.id).length > 1 ? `<button class="btn quiet sw" data-action="groc-swap" data-id="${it.id}" aria-label="Swap ${esc(it.name)}">Swap</button>` : ''}</label>`).join('')}`).join('')}
       <div class="actions" style="margin-top:14px"><button class="btn primary" data-action="groc-share">Share list</button>${got ? '<button class="btn quiet" data-action="groc-clear">Untick all</button>' : ''}</div></section>
     <p class="fine">Amounts cover every planned meal for the week at your portions, rounded up to what shops sell. Cooked rice and quinoa are listed as dry weight. ${skip.length ? 'Leaving out ' + esc(skip.join(', ')) + '. ' : ''}Tap Swap on any item to trade it for an alternative: your meals change to match. Swap a meal on Today and the list follows too. Change foods, shopping day or people in Profile.${ex ? ' This is the example plan until you set up.' : ''}</p>
@@ -1669,7 +1740,7 @@ function viewPlan() {
       <li>The first week often drops more, mostly water and stored carbs. After that it settles to the pace above.</li>
       <li>Weight swings 1 to 2 kg day to day. Judge progress on the 7-day average in Progress.</li>
       <li>Maintenance falls as you get lighter, so the projection slows near the end. Your targets re-check every week from weigh-ins and Move data, and this timeline updates with them.</li></ul>
-      <div class="actions"><button class="btn primary" data-action="go" data-to="today">Start today</button><button class="btn" data-action="go" data-to="grocery">Grocery list</button><button class="btn quiet" data-action="go" data-to="profile">Change goal weight</button></div></section>
+      <div class="actions">${S.ui.onboard ? '<button class="btn primary" data-action="go" data-to="grocery">Next: your grocery list</button>' : '<button class="btn primary" data-action="go" data-to="today">Start today</button><button class="btn" data-action="go" data-to="grocery">Grocery list</button>'}<button class="btn quiet" data-action="go" data-to="profile">Change goal weight</button></div></section>
   </div>`;
 }
 
@@ -1727,11 +1798,11 @@ const chatLog = () => { try { return JSON.parse(localStorage.getItem(CHAT_KEY)) 
 const saveChat = c => { try { localStorage.setItem(CHAT_KEY, JSON.stringify(c.slice(-40))); } catch (e) { /* full */ } };
 let coachBusy = false, coachUndo = null;
 const PROFILE_EDIT = { name: 'string', weightKg: [35, 250], goalWeightKg: [35, 250], bodyFat: [4, 60], goal: ['loss', 'recomp'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], lifestyle: ['desk', 'mixed', 'active'],
-  trainDays: 'days', equipment: ['gym', 'db', 'band', 'bw'], level: ['beginner', 'intermediate'], fitness: ['new', 'some', 'fit'], extraSets: [0, 1, 2], diet: ['any', 'pesc', 'veg', 'vegan'], carbs: ['moderate', 'higher', 'lower'],
+  trainDays: 'days', equipment: ['gym', 'db', 'band', 'bw'], level: ['beginner', 'intermediate'], fitness: ['new', 'some', 'fit'], extraSets: [0, 1, 2], diet: ['any', 'pesc', 'veg', 'vegan'], carbs: ['moderate', 'higher', 'lower'], cuisine: ['any', 'asian', 'med', 'western'],
   window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], avoid: 'avoid', shopDay: [0, 1, 2, 3, 4, 5, 6], people: [1, 2, 3, 4], energyUnit: ['kcal', 'kJ'] };
 const COACH_TOOL = { name: 'apply_changes', description: 'Change the user\'s Recomp Daily settings or today\'s plan. Only call when the user asks for a change or clearly states a lasting preference. Include only fields that change.',
   input_schema: { type: 'object', properties: {
-    profile: { type: 'object', description: 'Profile fields to set. trainDays: weekday numbers 0=Sun..6=Sat. avoid: any of ' + Object.keys(AVOID).join(', ') + '.', properties: { name: { type: 'string' }, weightKg: { type: 'number' }, goalWeightKg: { type: 'number' }, bodyFat: { type: 'number' }, goal: { enum: ['loss', 'recomp'] }, pace: { enum: ['easy', 'steady', 'fast', 'faster', 'max'] }, lifestyle: { enum: ['desk', 'mixed', 'active'] }, trainDays: { type: 'array', items: { type: 'integer' } }, equipment: { enum: ['gym', 'db', 'band', 'bw'] }, level: { enum: ['beginner', 'intermediate'] }, fitness: { enum: ['new', 'some', 'fit'] }, extraSets: { enum: [0, 1, 2] }, diet: { enum: ['any', 'pesc', 'veg', 'vegan'] }, carbs: { enum: ['moderate', 'higher', 'lower'] }, window: { enum: ['none', '12', '14', '16'] }, cardio: { enum: ['walk', 'swim', 'cycle', 'run'] }, avoid: { type: 'array', items: { type: 'string' } }, shopDay: { type: 'integer' }, people: { type: 'integer' }, energyUnit: { enum: ['kcal', 'kJ'] } } },
+    profile: { type: 'object', description: 'Profile fields to set. trainDays: weekday numbers 0=Sun..6=Sat. avoid: any of ' + Object.keys(AVOID).join(', ') + '.', properties: { name: { type: 'string' }, weightKg: { type: 'number' }, goalWeightKg: { type: 'number' }, bodyFat: { type: 'number' }, goal: { enum: ['loss', 'recomp'] }, pace: { enum: ['easy', 'steady', 'fast', 'faster', 'max'] }, lifestyle: { enum: ['desk', 'mixed', 'active'] }, trainDays: { type: 'array', items: { type: 'integer' } }, equipment: { enum: ['gym', 'db', 'band', 'bw'] }, level: { enum: ['beginner', 'intermediate'] }, fitness: { enum: ['new', 'some', 'fit'] }, extraSets: { enum: [0, 1, 2] }, diet: { enum: ['any', 'pesc', 'veg', 'vegan'] }, carbs: { enum: ['moderate', 'higher', 'lower'] }, cuisine: { enum: ['any', 'asian', 'med', 'western'] }, window: { enum: ['none', '12', '14', '16'] }, cardio: { enum: ['walk', 'swim', 'cycle', 'run'] }, avoid: { type: 'array', items: { type: 'string' } }, shopDay: { type: 'integer' }, people: { type: 'integer' }, energyUnit: { enum: ['kcal', 'kJ'] } } },
     foodSwap: { type: 'object', description: 'Map of food id to replacement food id for meals and groceries, e.g. {"chicken":"tofu"}. Use null to undo a swap. Food ids: ' + Object.keys(FOOD).join(', ') },
     today: { type: 'object', properties: { sessionPick: { enum: Object.keys(SESSIONS).concat([null]) }, restToday: { type: 'boolean' }, trainToday: { type: 'boolean' } } },
     kcalAdjust: { type: 'number', description: 'Change to the daily energy target in kcal, between -300 and 300. The app never goes below its safety floor.' } } } };
@@ -1858,15 +1929,15 @@ function saveProfile() {
   if (gw != null && gw < 18.5 * Math.pow(h / 100, 2)) return fail('That goal is below a healthy weight for your height (BMI 18.5). Pick ' + Math.ceil(18.5 * Math.pow(h / 100, 2)) + ' kg or more.', 'pf-goalw');
   if (td.length < 2) return fail('Pick at least two training days. Lifting is what tells your body to keep muscle while fat comes off.', 'td-1');
   const old = S.profile, now = Date.now(), goal = q('goal') || 'loss';
-  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', window: q('window') || 'none', cardio: q('cardio') || 'walk', foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
+  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, carbs: q('carbs') || 'moderate', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: q('cardio') || 'walk', foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), pace: old && PACES[old.pace] ? old.pace : 'steady',
     kcalAdjust: old && old.goal === goal ? old.kcalAdjust || 0 : 0, lastAdjust: old && old.goal === goal ? old.lastAdjust || null : null, createdAt: old ? old.createdAt || now : now, updatedAt: now };
   if (old && programOf(old).join() !== programOf(np).join()) { S.state = Object.assign({}, S.state, { pointer: 0 }); persistState(); }
   const before = old ? targetsOf(old, S.days, todayStr()) : null;
   S.profile = np; persistProfile();
   const today = todayStr();
   if ((!old && !(S.days[today] && S.days[today].weightKg > 0)) || (old && np.weightKg !== old.weightKg)) saveDay(today, { weightKg: np.weightKg }, true);
-  clearDraft(['pf-', 'sex', 'goal', 'lifestyle', 'equipment', 'level', 'diet', 'energy', 'traindays', 'avoid', 'shopday', 'people', 'extrasets', 'fitness', 'carbs', 'window', 'cardio', 'pf-name']);
-  if (!old) { toast('Your plan is ready. Pick your pace.'); go('plan'); return; }
+  clearDraft(['pf-', 'sex', 'goal', 'lifestyle', 'equipment', 'level', 'diet', 'energy', 'traindays', 'avoid', 'shopday', 'people', 'extrasets', 'fitness', 'carbs', 'cuisine', 'window', 'cardio', 'pf-name']);
+  if (!old) { S.ui.onboard = true; toast('Your plan is ready. Pick your pace.'); go('plan'); return; }
   S.ui.editing = false; S.ui.saved = { avg: Math.round(before.avg), wk: before.weeklyKg }; render();
   const el = document.getElementById('your-numbers'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   setTimeout(() => { S.ui.saved = null; }, 100);
@@ -2082,7 +2153,7 @@ function tidy(v, depth) {                // plain data only, so a restored file 
   Object.keys(v).slice(0, 400).forEach(k => { if (/^[^<>"'&]{1,60}$/.test(k) && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = tidy(v[k], depth - 1); });
   return o;
 }
-const PICKS = { carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw', 'band'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
+const PICKS = { cuisine: ['any', 'asian', 'med', 'western'], carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw', 'band'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
 function backupProfile(raw) {
   const p = normProfile(tidy(raw, 3)), ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
   if (!p || !ok(p.age, 18, 100) || !ok(p.heightCm, 130, 220) || !ok(p.weightKg, 35, 250)) return null;
@@ -2177,8 +2248,14 @@ const actions = {
   'ai-forget': () => { try { localStorage.removeItem(AI_KEY); } catch (e) { /* blocked */ } toast('Key removed from this phone.'); render(); },
   'chat-clear': () => { saveChat([]); coachUndo = null; render(); },
   'coach-undo': () => { if (!coachUndo) return; S.profile = coachUndo.profile; persistProfile(); const today = todayStr(); S.days[today] = coachUndo.day; saveDay(today, {}, true); coachUndo = null; toast('Undone.'); render(); },
+  'onboard-done': () => { S.ui.onboard = false; go('today'); },
+  'fx-pick': el => { const f = fxResults()[+el.dataset.k]; if (!f) return; S.ui.fxPick = f; S.draft['fx-g'] = String(f.g); render(); const g = document.getElementById('fx-g'); if (g) g.focus(); },
+  'fx-add-g': () => { if (guard()) return; const f = S.ui.fxPick, g = num('fx-g', 1, 3000); if (!f || g == null || Number.isNaN(g)) { toast('Enter how many grams.'); return; } addFood(f.n + ', ' + Math.round(g) + ' g', f.k * g / 100, f.p * g / 100); S.ui.fxPick = null; S.draft['fx-q'] = ''; delete S.draft['fx-g']; },
+  'fx-off': async () => { const q = (S.draft['fx-q'] || '').trim(); if (q.length < 2 || S.ui.fxBusy) return; S.ui.fxBusy = true; render();
+    try { const list = await searchOFF(q); S.ui.fxOff = { q, list }; if (!list.length) toast('No products found. Try the brand and product name.'); } catch (e) { toast('Could not reach the product database. Check your connection.'); }
+    S.ui.fxBusy = false; render(); },
   'edit-profile': () => { S.ui.editing = !S.ui.editing; S.ui.saved = null; render(); const el = document.getElementById(S.ui.editing ? 'setup-form' : 'setup-summary'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
-  jump: el => { const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  jump: el => { if (el.dataset.to === 'plan') { go('plan'); return; } const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'import-later': () => { S.state = Object.assign({}, S.state, { importSkip: Date.now() }); persistState(); render(); },
   'to-loss': () => { if (guard()) return; S.profile = Object.assign({}, S.profile, { goal: 'loss', pace: 'steady', kcalAdjust: 0, lastAdjust: null, updatedAt: Date.now() }); persistProfile(); toast('Switched to fat loss. Pick your pace.'); render(); },
   adjust: el => { if (guard()) return; S.profile = Object.assign({}, S.profile, { kcalAdjust: (S.profile.kcalAdjust || 0) + (+el.dataset.v), lastAdjust: todayStr(), updatedAt: Date.now() }); persistProfile(); toast('Targets updated.'); render(); },
@@ -2210,7 +2287,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-action]'); if (f) { e.preventDefault(); actions[f.dataset.action](f); } });
 document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
-document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.draft) S.draft[el.id] = el.value; });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.draft) S.draft[el.id] = el.value; if (el.id === 'fx-q') { clearTimeout(fxT); fxT = setTimeout(() => { S.ui.fxPick = null; render(); }, 250); } });
+let fxT = 0;
 document.addEventListener('toggle', e => { const el = e.target; if (el && el.dataset && el.dataset.ui) S.ui[el.dataset.ui] = el.open; }, true);
 window.addEventListener('hashchange', () => { const t = tabFromHash(); if (t !== S.tab) { S.tab = t; render(); document.getElementById('main').scrollTop = 0; } });
 document.addEventListener('visibilitychange', () => {
