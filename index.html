@@ -1025,7 +1025,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12g';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12h';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -2139,7 +2139,7 @@ function finishSession() {
   const hist = Object.assign({}, S.state.hist);
   Object.keys(d.sets || {}).forEach(slot => { const best = (d.sets[slot] || []).filter(x => x && x.w > 0 && x.r > 0).sort((a, b) => e1rm(b.w, b.r) - e1rm(a.w, a.r))[0]; if (best && !((d.exSwap || {})[slot] % exOptions(slot, p).length)) { const key = slot + ':' + p.equipment; hist[key] = (hist[key] || []).filter(x => x.d !== today).concat({ d: today, e: Math.round(e1rm(best.w, best.r) * 10) / 10, w: best.w, r: best.r }).slice(-80); } });
   S.state = Object.assign({}, S.state, { hist, lifts, prs, pointer: moved ? (S.state.pointer + 1) % prog.length : S.state.pointer }); persistState();
-  saveDay(today, { sessionDone: true, session: tp.sid, sessions: doneList(d).concat({ sid: tp.sid, at: Date.now(), moved, prs: newPr }), sessionPick: null }, true);
+  saveDay(today, { sessionDone: true, session: tp.sid, sessions: doneList(d).concat({ sid: tp.sid, at: Date.now(), moved, prs: newPr, sets: d.sets || {} }), sessionPick: null }, true);
   if (newPr.length) { stopTimer(); setTimeout(() => toast('New personal best: ' + newPr.join(', ') + '!'), 50); }
   toast(SESSIONS[tp.sid].name + ' logged.'); render();
 }
@@ -2415,7 +2415,7 @@ const actions = {
     if (navigator.share) navigator.share({ title: 'Groceries', text }).catch(err => { if (!err || err.name !== 'AbortError') copy(); }); else copy(); },
   'groc-clear': () => { S.state = Object.assign({}, S.state, { grocery: null }); if (!isExample()) persistState(); render(); },
   'ex-swap': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, sw = Object.assign({}, d.exSwap), lifts = Object.assign({}, d.lifts); sw[el.dataset.slot] = (sw[el.dataset.slot] || 0) + 1; delete lifts[el.dataset.slot]; saveDay(today, { exSwap: sw, lifts }); },
-  another: () => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}; if (!d.sessionDone) return; saveDay(today, { sessions: doneList(d), sessionDone: false, sessionPick: null, trainToday: true, restToday: false, exDone: {}, lifts: {}, exSwap: {} }); toast('Next session in your rotation is up.'); },
+  another: () => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}; if (!d.sessionDone) return; saveDay(today, { sessions: doneList(d), sessionDone: false, sessionPick: null, sets: {}, trainToday: true, restToday: false, exDone: {}, lifts: {}, exSwap: {} }); toast('Next session in your rotation is up.'); },
   'groc-to': el => { if (guard()) return; const id = el.dataset.id, o = groceryOrig(id), next = el.dataset.to, fs = Object.assign({}, S.profile.foodSwap);
     Object.keys(fs).forEach(k => { if (fs[k] === id) delete fs[k]; }); if (next !== o) fs[o] = next; S.ui.gswap = null;
     S.profile = Object.assign({}, S.profile, { foodSwap: fs, updatedAt: Date.now() }); persistProfile(); toast(next === o ? 'Back to ' + FOOD[o][0] + '.' : FOOD[o][0] + ' changed to ' + FOOD[next][0] + ' in your meals.'); render(); },
