@@ -526,12 +526,39 @@ function sessionItems(sid, p, date) {
     return { slot, name, group: ex.g, range, timed: /\d+ (s|m)\b/.test(name), sets: base + more, extra: more, ramp: ph.ramp, deload: ph.deload };
   });
 }
+// Starting loads as a share of bodyweight for an untrained-but-healthy man doing 8 to 12 reps, then scaled by sex, fitness and experience.
+// [gym share, gym kind, dumbbell-home share, dumbbell kind]; kinds: bar = total on the bar, hand = each dumbbell, one = a single dumbbell, stack = machine or cable pin.
+const LOAD = { squat: [0.55, 'bar', 0.2, 'one'], legpress: [1.0, 'stack', 0.1, 'hand'], rdl: [0.55, 'bar', 0.2, 'hand'], deadlift: [0.75, 'bar', 0.25, 'hand'], hipthrust: [0.6, 'bar', 0.25, 'one'],
+  lunge: [0.1, 'hand', 0.1, 'hand'], legcurl: [0.3, 'stack', 0.08, 'one'], legext: [0.3, 'stack', 0.15, 'one'], calf: [0.6, 'stack', 0.12, 'one'], bench: [0.5, 'bar', 0.18, 'hand'],
+  incline: [0.15, 'hand', 0.15, 'hand'], ohp: [0.33, 'bar', 0.12, 'hand'], row: [0.18, 'hand', 0.22, 'one'], cablerow: [0.45, 'stack', 0.15, 'hand'], pulldown: [0.5, 'stack', 0.15, 'one'],
+  lateral: [0.06, 'stack', 0.06, 'hand'], facepull: [0.25, 'stack', 0.05, 'hand'], curl: [0.25, 'bar', 0.1, 'hand'], triceps: [0.25, 'stack', 0.15, 'one'], core: [0.3, 'stack', 0.05, 'one'], carry: [0.3, 'hand', 0.3, 'hand'] };
+const KIND_TEXT = { bar: 'on the bar', hand: 'each hand', one: 'one dumbbell', stack: 'on the stack' };
+function startLoad(slot, p, w) {
+  if (p.equipment !== 'gym' && p.equipment !== 'db') return null;
+  const L = LOAD[slot]; if (!L) return null;
+  const share = p.equipment === 'gym' ? L[0] : L[2], kind = p.equipment === 'gym' ? L[1] : L[3], lower = (EX[slot] || {}).g === 'lower';
+  const sexF = p.sex === 'female' ? (lower ? 0.75 : 0.6) : p.sex === 'other' ? (lower ? 0.85 : 0.75) : 1;
+  const fitF = { new: 0.7, some: 1, fit: 1.25 }[p.fitness || 'some'] * (p.level === 'intermediate' ? 1.25 : 1);
+  const raw = share * w * sexF * fitF, step = kind === 'bar' ? 2.5 : kind === 'stack' ? 5 : 2;
+  let kg = Math.max(step, Math.round(raw / step) * step);
+  if (kind === 'bar') kg = Math.max(20, kg);      // an empty Olympic bar is 20 kg
+  return { kg, kind, step };
+}
+function nextLoad(it, last, st, equip) {      // what to put on today: progressive overload from the last logged top set
+  const inc = equip === 'db' ? 2 : it.group === 'lower' ? 5 : 2.5;
+  if (last && last.w > 0) {
+    if (it.deload) return roundTo(last.w * 0.9, st ? st.step : 2.5);
+    return last.r >= it.range[1] ? last.w + (st && st.kind === 'hand' ? 2 : inc) : last.w;
+  }
+  return st ? st.kg : null;
+}
 const roundTo = (x, st) => Math.max(st, Math.round(x / st) * st);
 function hintFor(it, last, equip, p) {
   if (it.timed) return '';
   const lo = it.range[0], hi = it.range[1], fresh = p && p.fitness === 'new';
   if (it.deload) return 'Deload week: ' + (last && last.w > 0 ? 'use about ' + roundTo(last.w * 0.9, equip === 'db' ? 2 : 2.5) + ' kg, ' : 'go lighter, ') + 'smooth reps, nothing to failure. Next week you pick up where you left off.';
   if ((!last || !(last.r > 0)) && equip === 'band') return 'First time: pick a band that lets you do ' + lo + ' to ' + hi + ' slow reps with two or three to spare. Anchor it firmly.';
+  if ((!last || !(last.r > 0)) && it.start) return 'First time: start with ' + it.start + '. If ' + lo + ' reps feel easy with more than three to spare, go up one step next set; if you cannot reach ' + lo + ' with good form, drop one step. Log what you used.';
   if (!last || !(last.r > 0)) return fresh ? 'First time: choose a weight you could lift about 15 times and do ' + lo + ' to ' + hi + ' clean reps. Form first; the weight comes later.' : 'First time: pick a load that leaves two reps in the tank.';
   if (it.ramp) return 'Last time ' + (last.w > 0 ? last.w + ' kg × ' : '') + last.r + '. Easing in: keep this weight until it feels smooth, then add reps.';
   const prev = 'Last time ' + (last.w > 0 ? last.w + ' kg × ' : '') + last.r + (last.w > 0 ? '. ' : ' reps. ');
@@ -886,7 +913,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.11e';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.11f';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1177,10 +1204,10 @@ function trainCard(tp, p, d, t) {
   const items = sessionItems(tp.sid, p, todayStr()), ph = phaseOf(p, todayStr()), sets = items.reduce((a, x) => a + x.sets, 0), st = stateView(), lifts = d.lifts || {}, dn = d.exDone || {};
   const rows = items.map((it0, i) => { let it = it0;
     const opts = exOptions(it.slot, p), si = ((d.exSwap || {})[it.slot] || 0) % opts.length; if (si) it = Object.assign({}, it, { name: opts[si], timed: /\d+ (s|m)\b/.test(opts[si]) });
-    const last = si ? null : st.lifts[it.slot + ':' + p.equipment], cur = lifts[it.slot] || {};
-    const dose = (it.timed ? it.sets + ' rounds' : it.sets + ' × ' + it.range[0] + '–' + it.range[1]) + ' · rest ' + (i < 2 ? '2 to 3 min' : '60 to 90 s');
-    const log = it.timed || tp.done ? '' : `<div class="ex-log"><span class="legend">Top set</span>${p.equipment === 'bw' || p.equipment === 'band' ? '' : `<input class="input mini" id="w-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="w" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="${esc(it.name)}, weight in kg" value="${cur.w || ''}">`}<input class="input mini" id="r-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="r" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="${esc(it.name)}, reps" value="${cur.r || ''}"></div>`;
-    return `<li class="row"><input type="checkbox" class="check" id="ex-${i}" data-change="ex-done" data-slot="${it.slot}"${dn[it.slot] || tp.done ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-${i}">${esc(it.name)}</label><a class="howto" href="https://www.youtube.com/results?search_query=${encodeURIComponent(it.name + ' exercise proper form')}" target="_blank" rel="noopener">▶ How to</a>${tp.done ? '' : `<button class="btn quiet sm exswap" data-action="ex-swap" data-slot="${it.slot}" aria-label="Swap ${esc(it.name)}">Swap</button>`}<div class="ex-dose">${dose}${it.extra ? ' · <b>+1 extra set</b>' : ''}</div>${it.timed ? '' : `<div class="ex-hint">${esc(hintFor(it, last, p.equipment, p))}</div>`}${log}</div></li>`;
+    const last = si ? null : st.lifts[it.slot + ':' + p.equipment], cur = lifts[it.slot] || {}, sl = si || it.timed ? null : startLoad(it.slot, p, Math.min(t.w, t.refW * 1.1)), load = si || it.timed ? null : nextLoad(it, last, sl, p.equipment);
+    const dose = (it.timed ? it.sets + ' rounds' : it.sets + ' × ' + it.range[0] + '–' + it.range[1]) + (load ? ' · <b>' + load + ' kg</b>' + (sl ? ' ' + KIND_TEXT[sl.kind] : '') : '') + ' · rest ' + (i < 2 ? '2 to 3 min' : '60 to 90 s');
+    const log = it.timed || tp.done ? '' : `<div class="ex-log"><span class="legend">Top set</span>${p.equipment === 'bw' || p.equipment === 'band' ? '' : `<input class="input mini" id="w-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="w" inputmode="decimal" autocomplete="off" placeholder="${load || 'kg'}" aria-label="${esc(it.name)}, weight in kg" value="${cur.w || ''}">`}<input class="input mini" id="r-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="r" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="${esc(it.name)}, reps" value="${cur.r || ''}"></div>`;
+    return `<li class="row"><input type="checkbox" class="check" id="ex-${i}" data-change="ex-done" data-slot="${it.slot}"${dn[it.slot] || tp.done ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-${i}">${esc(it.name)}</label><a class="howto" href="https://www.youtube.com/results?search_query=${encodeURIComponent(it.name + ' exercise proper form')}" target="_blank" rel="noopener">▶ How to</a>${tp.done ? '' : `<button class="btn quiet sm exswap" data-action="ex-swap" data-slot="${it.slot}" aria-label="Swap ${esc(it.name)}">Swap</button>`}<div class="ex-dose">${dose}${it.extra ? ' · <b>+1 extra set</b>' : ''}</div>${it.timed ? '' : `<div class="ex-hint">${esc(hintFor(load && !(last && last.w > 0) ? Object.assign({}, it, { start: load + ' kg ' + KIND_TEXT[sl.kind] }) : it, last, p.equipment, p))}</div>`}${log}</div></li>`;
   }).join('');
   return `<section class="card sheet" id="train"><div class="card-head"><h2>${esc(SESSIONS[tp.sid].name)}</h2>${tp.done ? chip('good', 'Done') : `<span class="meta">about ${rnd(8 + sets * 2.6, 5)} min</span>`}</div>
     ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
