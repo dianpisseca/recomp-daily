@@ -464,7 +464,12 @@ const EX = {
   triceps: { g: 'upper', gym: 'Rope pushdown', db: 'Overhead dumbbell extension', bw: 'Close-grip push-up' },
   core: { g: 'core', gym: 'Cable crunch', db: 'Weighted dead bug', bw: 'Plank, 40 s holds' },
   carry: { g: 'core', gym: 'Farmer carry, 30 m', db: 'Farmer carry, 30 m', bw: 'Side plank, 30 s a side' }
-};
+};const BAND = { squat: 'Banded squat', legpress: 'Banded split squat', rdl: 'Banded Romanian deadlift', deadlift: 'Banded deadlift', hipthrust: 'Banded glute bridge', lunge: 'Banded reverse lunge',
+  legcurl: 'Banded lying leg curl', legext: 'Banded leg extension', calf: 'Banded calf raise', bench: 'Banded chest press', incline: 'Banded incline press', row: 'Banded bent-over row',
+  ohp: 'Banded overhead press', pulldown: 'Banded lat pulldown (anchored high)', pullup: 'Band-assisted pull-up or banded pulldown', lateral: 'Banded lateral raise', triceps: 'Banded triceps pushdown',
+  curl: 'Banded biceps curl', facepull: 'Banded face pull', cablerow: 'Banded seated row', core: 'Banded Pallof press', carry: 'Banded side plank, 30 s a side' };
+Object.keys(BAND).forEach(k => { if (EX[k]) EX[k].band = BAND[k]; });
+
 const SESSIONS = {
   FA: { name: 'Full body A', items: [['squat', 3, [6, 8]], ['bench', 3, [6, 8]], ['row', 3, [8, 10]], ['rdl', 2, [8, 10]], ['lateral', 2, [12, 15]], ['core', 2, [10, 15]]] },
   FB: { name: 'Full body B', items: [['deadlift', 3, [5, 8]], ['ohp', 3, [6, 8]], ['pulldown', 3, [8, 10]], ['lunge', 2, [10, 12]], ['triceps', 2, [10, 12]], ['curl', 2, [10, 12]]] },
@@ -489,10 +494,11 @@ const EX_ALT = {
   legext: ['Split squat', 'Sissy squat (assisted)', 'Step-up'], calf: ['Seated calf raise', 'Leg-press calf raise', 'Single-leg calf raise'], hipthrust: ['Glute bridge', 'Cable pull-through', 'Kettlebell swing'],
   facepull: ['Band pull-apart', 'Reverse fly', 'Rear-delt row'], cablerow: ['Chest-supported row', 'One-arm dumbbell row', 'Inverted row'], core: ['Dead bug', 'Side plank', 'Hanging knee raise'], carry: ['Suitcase carry', 'Plank', 'Farmer hold']
 };
-function exOptions(slot, p) { const ex = EX[slot], list = [ex[p.equipment] || ex.gym]; (p.equipment === 'gym' ? EX_ALT[slot] || [] : []).concat([ex.db, ex.bw]).forEach(n => { if (n && !list.includes(n)) list.push(n); }); return list; }
+function exOptions(slot, p) { const ex = EX[slot], list = [ex[p.equipment] || ex.gym]; (p.equipment === 'gym' ? EX_ALT[slot] || [] : []).concat(p.equipment === 'band' ? [ex.bw] : [ex.db, ex.bw]).forEach(n => { if (n && !list.includes(n)) list.push(n); }); return list; }
 const FINISHERS = {
   gym: [['Rower or bike intervals', '6 rounds: 30 s hard, 60 s easy'], ['Kettlebell swing', '5 rounds of 15, rest 45 s'], ['Incline treadmill walk', '10 minutes at a pace you can just talk']],
   db: [['Dumbbell thruster', '4 rounds of 12, rest 60 s'], ['Renegade row', '3 rounds of 8 a side'], ['Brisk walk or stairs', '10 minutes']],
+  band: [['Banded squat to press', '4 rounds of 15, rest 45 s'], ['Banded row and push-up', '4 rounds of 12 each'], ['Banded good morning', '3 rounds of 20']],
   easy: [['Brisk walk', '10 to 15 minutes, a pace where talking takes effort'], ['Easy bike', '10 minutes, steady'], ['Incline walk', '10 minutes at a gentle slope']],
   bw: [['Burpee', '5 rounds of 10, rest 45 s'], ['Mountain climber', '6 rounds: 30 s on, 30 s off'], ['Jump squat', '4 rounds of 12']]
 };
@@ -525,10 +531,11 @@ function hintFor(it, last, equip, p) {
   if (it.timed) return '';
   const lo = it.range[0], hi = it.range[1], fresh = p && p.fitness === 'new';
   if (it.deload) return 'Deload week: ' + (last && last.w > 0 ? 'use about ' + roundTo(last.w * 0.9, equip === 'db' ? 2 : 2.5) + ' kg, ' : 'go lighter, ') + 'smooth reps, nothing to failure. Next week you pick up where you left off.';
+  if ((!last || !(last.r > 0)) && equip === 'band') return 'First time: pick a band that lets you do ' + lo + ' to ' + hi + ' slow reps with two or three to spare. Anchor it firmly.';
   if (!last || !(last.r > 0)) return fresh ? 'First time: choose a weight you could lift about 15 times and do ' + lo + ' to ' + hi + ' clean reps. Form first; the weight comes later.' : 'First time: pick a load that leaves two reps in the tank.';
   if (it.ramp) return 'Last time ' + (last.w > 0 ? last.w + ' kg × ' : '') + last.r + '. Easing in: keep this weight until it feels smooth, then add reps.';
   const prev = 'Last time ' + (last.w > 0 ? last.w + ' kg × ' : '') + last.r + (last.w > 0 ? '. ' : ' reps. ');
-  if (!(last.w > 0)) return prev + (last.r >= hi ? 'Top of the range: slow the lowering or add load.' : 'Aim for ' + (last.r + 1) + '.');
+  if (!(last.w > 0)) return prev + (last.r >= hi ? (equip === 'band' ? 'Top of the range: move to the next band up, or double up bands.' : 'Top of the range: slow the lowering or add load.') : 'Aim for ' + (last.r + 1) + '.');
   if (last.r >= hi) return prev + (equip === 'db' ? 'Move to the next dumbbell up.' : 'Go up to ' + (last.w + (it.group === 'lower' ? 5 : 2.5)) + ' kg.');
   if (last.r < lo) return prev + 'Stay there until you reach ' + lo + ' reps.';
   return prev + 'Same load, aim for ' + (last.r + 1) + ' reps.';
@@ -879,7 +886,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.11d';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.11e';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1172,7 +1179,7 @@ function trainCard(tp, p, d, t) {
     const opts = exOptions(it.slot, p), si = ((d.exSwap || {})[it.slot] || 0) % opts.length; if (si) it = Object.assign({}, it, { name: opts[si], timed: /\d+ (s|m)\b/.test(opts[si]) });
     const last = si ? null : st.lifts[it.slot + ':' + p.equipment], cur = lifts[it.slot] || {};
     const dose = (it.timed ? it.sets + ' rounds' : it.sets + ' × ' + it.range[0] + '–' + it.range[1]) + ' · rest ' + (i < 2 ? '2 to 3 min' : '60 to 90 s');
-    const log = it.timed || tp.done ? '' : `<div class="ex-log"><span class="legend">Top set</span>${p.equipment === 'bw' ? '' : `<input class="input mini" id="w-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="w" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="${esc(it.name)}, weight in kg" value="${cur.w || ''}">`}<input class="input mini" id="r-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="r" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="${esc(it.name)}, reps" value="${cur.r || ''}"></div>`;
+    const log = it.timed || tp.done ? '' : `<div class="ex-log"><span class="legend">Top set</span>${p.equipment === 'bw' || p.equipment === 'band' ? '' : `<input class="input mini" id="w-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="w" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="${esc(it.name)}, weight in kg" value="${cur.w || ''}">`}<input class="input mini" id="r-${it.slot}" data-change="lift" data-slot="${it.slot}" data-k="r" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="${esc(it.name)}, reps" value="${cur.r || ''}"></div>`;
     return `<li class="row"><input type="checkbox" class="check" id="ex-${i}" data-change="ex-done" data-slot="${it.slot}"${dn[it.slot] || tp.done ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-${i}">${esc(it.name)}</label><a class="howto" href="https://www.youtube.com/results?search_query=${encodeURIComponent(it.name + ' exercise proper form')}" target="_blank" rel="noopener">▶ How to</a>${tp.done ? '' : `<button class="btn quiet sm exswap" data-action="ex-swap" data-slot="${it.slot}" aria-label="Swap ${esc(it.name)}">Swap</button>`}<div class="ex-dose">${dose}${it.extra ? ' · <b>+1 extra set</b>' : ''}</div>${it.timed ? '' : `<div class="ex-hint">${esc(hintFor(it, last, p.equipment, p))}</div>`}${log}</div></li>`;
   }).join('');
   return `<section class="card sheet" id="train"><div class="card-head"><h2>${esc(SESSIONS[tp.sid].name)}</h2>${tp.done ? chip('good', 'Done') : `<span class="meta">about ${rnd(8 + sets * 2.6, 5)} min</span>`}</div>
@@ -1368,7 +1375,7 @@ function viewProfile() {
         <tr><td>Goal weight</td><td>${sp.goalWeightKg ? sp.goalWeightKg + ' kg' : 'Suggested'}</td></tr>
         <tr><td>Training days</td><td>${esc(DAY_ORDER.filter(o => sp.trainDays.includes(o[0])).map(o => o[1]).join(', '))}</td></tr>
         <tr><td>Fitness · experience</td><td>${{ new: 'Just starting', some: 'Somewhat active', fit: 'Fit' }[sp.fitness || 'some']} · ${sp.level === 'beginner' ? 'under a year' : 'a year or more'}</td></tr>
-        <tr><td>Equipment · cardio</td><td>${{ gym: 'Full gym', db: 'Dumbbells', bw: 'Bodyweight' }[sp.equipment]} · ${{ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' }[sp.cardio || 'walk']}</td></tr>
+        <tr><td>Equipment · cardio</td><td>${{ gym: 'Full gym', db: 'Dumbbells', bw: 'Bodyweight', band: 'Resistance bands' }[sp.equipment]} · ${{ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' }[sp.cardio || 'walk']}</td></tr>
         <tr><td>Food</td><td>${{ any: 'Everything', pesc: 'Pescatarian', veg: 'Vegetarian', vegan: 'Vegan' }[sp.diet]}, ${sp.carbs || 'moderate'} carb${sp.window && sp.window !== 'none' ? ', ' + sp.window + ' h fast' : ''}${(sp.avoid || []).length ? ', no ' + esc(sp.avoid.map(k => AVOID_NAME[k].toLowerCase()).join(', ')) : ''}</td></tr>
         <tr><td>Groceries</td><td>${DN[sp.shopDay == null ? 6 : sp.shopDay]}s, for ${sp.people || 1}</td></tr></tbody></table></details></section>`;
   const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['setup-summary', 'Details'], ['your-numbers', 'Numbers'], ['health-import', 'Health import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
@@ -1387,7 +1394,7 @@ function viewProfile() {
       <p class="note" style="margin-top:-10px">Fat loss runs a 12, 20 or 25% deficit, depending on the pace you pick. Recomp runs 10%: slower on the scale, suited to newer lifters or anyone near their goal weight.</p>
       ${seg('Your day outside training', 'lifestyle', 'lifestyle', 'desk', [['desk', 'Mostly sitting'], ['mixed', 'On my feet a lot'], ['active', 'Physical job']])}
       <div class="fset"><span class="legend" id="lg-td">Training days</span><div class="seg" role="group" aria-labelledby="lg-td">${DAY_ORDER.map(o => `<input type="checkbox" id="td-${o[0]}" value="${o[0]}" data-change="trainday"${td.includes(o[0]) ? ' checked' : ''}><label for="td-${o[0]}">${o[1]}</label>`).join('')}</div><p class="note">${n >= 2 ? n + ' days: ' + PROGRAM_NAME[clamp(n, 2, 6)].toLowerCase() + '.' : 'Pick at least two.'}</p></div>
-      ${seg('Equipment', 'equipment', 'equipment', 'gym', [['gym', 'Full gym'], ['db', 'Dumbbells at home'], ['bw', 'Bodyweight only']])}
+      ${seg('Equipment', 'equipment', 'equipment', 'gym', [['gym', 'Full gym'], ['db', 'Dumbbells at home'], ['band', 'Resistance bands'], ['bw', 'Bodyweight only']])}
       ${seg('Fitness right now', 'fitness', 'fitness', 'some', [['new', 'Out of shape or just starting'], ['some', 'Somewhat active'], ['fit', 'Fit and training']])}
       <p class="note" style="margin-top:-10px">Out of shape: two easing-in weeks with light weights and walks, then the full plan. Every plan adds weight as you hit the top of the rep range, with a lighter deload week every sixth week.</p>
       ${seg('Cardio you enjoy', 'cardio', 'cardio', 'walk', [['walk', 'Walking'], ['swim', 'Swimming'], ['cycle', 'Cycling'], ['run', 'Running']])}
@@ -1883,7 +1890,7 @@ function tidy(v, depth) {                // plain data only, so a restored file 
   Object.keys(v).slice(0, 400).forEach(k => { if (/^[^<>"'&]{1,60}$/.test(k) && k !== '__proto__' && k !== 'constructor' && k !== 'prototype') o[k] = tidy(v[k], depth - 1); });
   return o;
 }
-const PICKS = { carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
+const PICKS = { carbs: ['moderate', 'higher', 'lower'], window: ['none', '12', '14', '16'], cardio: ['walk', 'swim', 'cycle', 'run'], fitness: ['new', 'some', 'fit'], pace: ['easy', 'steady', 'fast', 'faster', 'max'], extraSets: [0, 1, 2], sex: ['male', 'female', 'other'], goal: ['loss', 'recomp'], lifestyle: ['desk', 'mixed', 'active'], equipment: ['gym', 'db', 'bw', 'band'], level: ['beginner', 'intermediate'], diet: ['any', 'pesc', 'veg', 'vegan'], energyUnit: ['kcal', 'kJ'], };
 function backupProfile(raw) {
   const p = normProfile(tidy(raw, 3)), ok = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
   if (!p || !ok(p.age, 18, 100) || !ok(p.heightCm, 130, 220) || !ok(p.weightKg, 35, 250)) return null;
