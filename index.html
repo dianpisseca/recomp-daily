@@ -1024,7 +1024,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12e';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.12f';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1422,7 +1422,7 @@ function fxBox() {
   const rec = recentFoods();
   return `${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
     <div class="actions" style="margin-top:8px"><button class="btn" data-action="bc-scan">Scan a barcode</button></div>
-    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', '9300000000000', 'numeric')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div><p class="note">On iPhone, tap the box, then the Scan Text button on the keyboard and point it at the numbers under the barcode.</p>` : ''}
+    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div><p class="note">iPhone: tap the box, then tap the scan icon (a small box with lines) at the top-right of the keyboard, or tap and hold the box and choose <b>Scan Text</b>. Point at the numbers under the barcode and tap Insert. If you don’t see it: Settings → General → Language &amp; Region → turn on Live Text (iPhone XS or newer). You can also just type the numbers.</p>` : ''}
     <div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
     ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
