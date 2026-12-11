@@ -1,23 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <!-- Recomp Daily icon, neon after-dark skin: three lights over a loaded bar on a violet night, with speed lines. -->
-  <defs>
-    <radialGradient id="g1" cx="0.85" cy="0.1" r="0.9"><stop offset="0" stop-color="#3A0F45"/><stop offset="0.6" stop-color="#0A0612"/></radialGradient>
-    <linearGradient id="bar" x1="0" x2="1"><stop offset="0" stop-color="#FF2E88"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
-  </defs>
-  <rect width="1024" height="1024" fill="url(#g1)"/>
-  <g stroke="#FFFFFF" stroke-opacity="0.07" stroke-width="6">
-    <line x1="512" y1="372" x2="0" y2="0"/><line x1="512" y1="372" x2="1024" y2="0"/><line x1="512" y1="372" x2="0" y2="560"/><line x1="512" y1="372" x2="1024" y2="560"/>
-    <line x1="512" y1="372" x2="260" y2="0"/><line x1="512" y1="372" x2="780" y2="0"/><line x1="512" y1="372" x2="0" y2="220"/><line x1="512" y1="372" x2="1024" y2="220"/>
-  </g>
-  <g fill="#22D3EE">
-    <circle cx="282" cy="372" r="92"/><circle cx="512" cy="372" r="92"/><circle cx="742" cy="372" r="92"/>
-  </g>
-  <g fill="none" stroke="#22D3EE" stroke-opacity="0.35" stroke-width="18">
-    <circle cx="282" cy="372" r="118"/><circle cx="512" cy="372" r="118"/><circle cx="742" cy="372" r="118"/>
-  </g>
-  <rect x="196" y="662" width="632" height="40" fill="url(#bar)"/>
-  <g fill="#FF2E88">
-    <polygon points="300,567 358,567 358,797 300,797"/><polygon points="666,567 724,567 724,797 666,797"/>
-    <polygon points="232,597 278,597 278,767 232,767"/><polygon points="746,597 792,597 792,767 746,767"/>
-  </g>
+  <!-- Recomp Daily, elite skin: three daily marks over a loaded bar. -->
+  <rect width="1024" height="1024" fill="#0A0A0B"/>
+  <circle cx="352" cy="400" r="62" fill="#F5F5F3"/><circle cx="512" cy="400" r="62" fill="#F5F5F3"/><circle cx="672" cy="400" r="62" fill="#D7F75B"/>
+  <rect x="232" y="604" width="560" height="28" rx="14" fill="#F5F5F3"/>
+  <rect x="282" y="540" width="44" height="156" rx="12" fill="#F5F5F3"/><rect x="698" y="540" width="44" height="156" rx="12" fill="#F5F5F3"/>
 </svg>
