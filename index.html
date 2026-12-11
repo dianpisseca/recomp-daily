@@ -322,6 +322,23 @@ a,button,label,summary,input{touch-action:manipulation}
 .timer{border-radius:16px;background:#1C1C1F;border-color:var(--accent);box-shadow:none}
 .setrow.done .ok{color:var(--bg)}
 .fold > summary .meta{color:var(--ink-3);font-size:13px}
+@media (prefers-reduced-motion:no-preference){
+  .enter .slab, .enter .stack > *{animation:rise .42s cubic-bezier(.2,.8,.2,1) both}
+  .enter .stack > *:nth-child(2){animation-delay:.04s}.enter .stack > *:nth-child(3){animation-delay:.08s}.enter .stack > *:nth-child(4){animation-delay:.12s}.enter .stack > *:nth-child(5){animation-delay:.16s}.enter .stack > *:nth-child(n+6){animation-delay:.2s}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  details[open] > *:not(summary){animation:fade .28s ease both}
+  @keyframes fade{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .btn{transition:transform .12s ease,background-color .2s ease,opacity .2s ease}
+  .btn:active{transform:scale(.97)}
+  .setrow.done .ok, .cook-step.done input, .row input:checked{animation:pop .3s ease}
+  @keyframes pop{0%{transform:scale(.8)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+  .rs .big, .tile .v{animation:fade .5s ease both}
+  .toast{animation:toastin .3s cubic-bezier(.2,.8,.2,1)}
+  @keyframes toastin{from{opacity:0;transform:translate(-50%,8px)}}
+  .done-day{animation:glow 1.6s ease 1}
+  @keyframes glow{0%{box-shadow:0 0 0 0 rgba(215,247,91,.55)}100%{box-shadow:0 0 0 18px rgba(215,247,91,0)}}
+  .nav a svg{transition:transform .2s ease}.nav a[aria-current="page"] svg{transform:translateY(-2px)}
+}
 .done-day{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .cook-step{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
 .cook-step input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--accent)}
@@ -1034,7 +1051,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.13c';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.13d';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1275,13 +1292,13 @@ function viewToday() {
       <div class="tile"><div class="k">Protein left</div><div class="v">${Math.max(0, lp)}<small>g</small></div><div class="s">of ${m.p} g</div></div>`; })()}
       <div class="tile"><div class="k">Steps left</div><div class="v">${d.steps > 0 && d.steps >= t.stepGoal ? 'Done' : nf.format(Math.max(0, t.stepGoal - (d.steps || 0)))}</div><div class="s">of ${nf.format(t.stepGoal)}${d.steps > 0 ? ', ' + nf.format(d.steps) + ' so far' : ''}</div></div>
     </div>
-    <details class="card tip-card" data-fold="tip"${isOpen('tip') ? ' open' : ''}><summary><h2>Tip of the day</h2></summary><p style="margin-top:8px">${esc(tipOf(today))}</p></details>
+    <section class="card tip-card"><div class="card-head"><h2>Tip of the day</h2></div><p>${esc(tipOf(today))}</p></section>
     ${isExample() ? '' : `<details class="card" data-fold="journal"${isOpen('journal') ? ' open' : ''}><summary><h2>Journal</h2><span class="right">${d.journal ? chip('good', 'Done') : chip('', 'Last night')}</span></summary><p class="note" style="margin:8px 0">Tick what happened yesterday evening. After a few weeks the app shows what moves your Recovery.</p><div class="seg jr">${JOURNAL.map(j => `<input type="checkbox" id="jr-${j[0]}" data-change="journal" data-k="${j[0]}"${d.journal && d.journal[j[0]] ? ' checked' : ''}><label for="jr-${j[0]}">${j[1]}</label>`).join('')}</div><div class="field" style="margin-top:10px"><label for="jr-note">Notes</label><textarea class="input" id="jr-note" data-change="jnote" rows="2" maxlength="400" placeholder="Anything else? e.g. late flight, sore back, big work day">${esc((d.journal && d.journal.note) || '')}</textarea></div>${(() => { const ins = journalInsights(days, today).filter(x => Math.abs(x.diff) >= 3).slice(0, 3); return ins.length ? `<p class="note" style="margin-top:10px">${ins.map(x => esc(x.label) + ': Recovery ' + (x.diff < 0 ? x.diff : '+' + x.diff) + '%').join(' · ')}</p>` : ''; })()}</details>`}
     ${importNudge()}${checkinCard(today, d, days)}
     ${S.ai ? coachCard(d) : ''}
     ${minimise('train', trainCard(tp, p, d, t), tp.type === 'train' ? SESSIONS[tp.sid].name : 'Rest day', tp.type === 'train' ? (tp.done ? 'Done' : sessionItems(tp.sid, p, today).length + ' exercises') : cardioFor(p, today)[0])}
     ${minimise('eat', eatCard(plan, d, m), 'Eat', (() => { const xk = (d.extra || []).reduce((a, x) => a + (x.k || 0), 0), lk = m.kcal - eK - xk; return (lk >= 0 ? fmtE(lk) + ' ' + unit() + ' left' : fmtE(-lk) + ' over') + ' · ' + plan.meals.filter(x => !(d.eaten && d.eaten[x.slot])).length + ' meals to go'; })())}
-    ${isExample() ? '' : dayDone() ? `<section class="card done-day"><span><b>Done for today.</b> <span class="note">Everything is folded until tomorrow.</span></span><button class="btn quiet sm" data-action="day-done" data-v="0">Reopen</button></section>` : `<div class="actions" style="justify-content:center"><button class="btn primary" data-action="day-done" data-v="1">Done for the day</button></div>`}
+    ${isExample() ? '' : dayDone() ? `<section class="card done-day"><span><b>Done for today.</b> <span class="note">${esc(uiPref().praise || 'Everything is folded until tomorrow.')}</span></span><button class="btn quiet sm" data-action="day-done" data-v="0">Reopen</button></section>` : `<div class="actions" style="justify-content:center"><button class="btn primary" data-action="day-done" data-v="1">Done for the day</button></div>`}
     ${backupCard()}
     <p class="fine">General fitness guidance, not medical advice. If you have a health condition or take medication, check with your GP before changing how you eat or train.</p>
   </div>`;
@@ -1302,7 +1319,9 @@ function checkinCard(today, d, days) {
   return `<details class="card" id="checkin" data-fold="checkin"${open ? ' open' : ''}>
     <summary><h2>Check In</h2><span class="right">${logged ? chip('good', 'Logged') : chip('', 'To do')}</span></summary>
     <form data-action="save-checkin" novalidate>
-      <p class="legend" style="margin-bottom:10px">This morning, from your Renpho scale and the Health app</p>
+      <p class="note" style="margin-bottom:10px">Your health data this morning</p>
+      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="daily-paste">Import from Apple Health</button><button type="button" class="btn quiet sm" data-action="go-import">Set up</button></div>
+      <p class="note" style="font-size:12.5px;margin:0 0 10px">or enter manually</p>
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
       <div class="ringday"><span class="legend" id="lg-ring">Rings from the Fitness app for</span><div class="seg" role="radiogroup" aria-labelledby="lg-ring">${radio('ringday', 'y', 'Yesterday', ringDay)}${radio('ringday', 't', 'Today', ringDay)}</div></div>
       <div class="grid2">${field('ci-steps', 'Steps', rd.steps || '', '', '8500', 'numeric')}${field('ci-active', 'Move', act, unit(), unit() === 'kJ' ? '2300' : '550', 'numeric')}${field('ci-ex', 'Exercise', rd.exerciseMin || '', 'min', '45', 'numeric')}</div>
@@ -1325,7 +1344,19 @@ function coachCard(d) {
 }
 const UI_KEY = 'recomp-daily-ui';
 const uiPref = () => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (e) { return {}; } };
+function complimentFor() {
+  const p = prof(), today = todayStr(), d = daysView()[today] || {}, t = targetsOf(p, daysView(), today), wins = [];
+  const ses = doneList(d).length, pr = doneList(d).some(x => x && x.prs && x.prs.length), steps = d.steps || 0, xp = (d.extra || []).reduce((a, x) => a + (x.p || 0), 0);
+  if (pr) wins.push('a new personal best');
+  if (ses > 1) wins.push(ses + ' sessions'); else if (ses) wins.push('your ' + ((SESSIONS[(doneList(d)[0] || {}).sid] || {}).name || 'session') + ' session');
+  if (steps >= t.stepGoal) wins.push('your step goal');
+  if (d.journal) wins.push('your journal');
+  if (d.sleepH > 0 || d.rhr > 0) wins.push('your check-in');
+  const opener = ['Brilliant work', 'Strong day', 'That’s how it’s done', 'Proud of you', 'Another brick in the wall', 'Consistency wins', 'Locked in'][((dayNumber(today) % 7) + 7) % 7];
+  return opener + (p.name ? ', ' + p.name : '') + '. ' + (wins.length ? 'You ticked off ' + (wins.length > 1 ? wins.slice(0, -1).join(', ') + ' and ' + wins[wins.length - 1] : wins[0]) + '. ' : 'Showing up counts. ') + 'Rest well, see you tomorrow.';
+}
 const dayDone = () => uiPref().doneDay === todayStr();
+const isOpenDef = k => !dayDone() && uiPref()['open_' + k] !== false;
 const isOpen = k => !dayDone() && uiPref()['open_' + k] === true;     // folded unless opened, and folded again after Done for the day
 function minimise(k, html, title, summary) {      // same fold as the Journal and Tip cards; remembered on this phone
   const open = isOpen(k);
@@ -1463,7 +1494,7 @@ function fxBox() {
   const pick = S.ui.fxPick, res = fxResults(), q = S.draft['fx-q'] || '';
   const rec = recentFoods();
   return `${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
-    <div class="actions" style="margin-top:8px"><button class="btn" data-action="meal-photo">${S.ui.labelBusy === 'meal' ? 'Looking…' : 'Photo of my meal'}</button><button class="btn" data-action="label-photo">${S.ui.labelBusy === true ? 'Reading…' : 'Photo of the label'}</button><input type="file" id="meal-file" accept="image/*" capture="environment" hidden><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" capture="environment" hidden>
+    <div class="actions" style="margin-top:8px"><button class="btn" data-action="meal-photo">${S.ui.labelBusy === 'meal' ? 'Looking…' : 'Photo of my meal'}</button><button class="btn" data-action="label-photo">${S.ui.labelBusy === true ? 'Reading…' : 'Photo of the label'}</button><input type="file" id="meal-file" accept="image/*" hidden><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" hidden>
     ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div>` : ''}
     <div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
@@ -1895,13 +1926,15 @@ function plansFor(dates) {
   return dates.map(date => { const d = days[date] || {}, sched = p.trainDays.includes(parseYmd(date).getDay()), train = d.sessionDone || (prog.length && ((sched && !d.restToday) || d.trainToday)), m = macrosFor(train ? t.trainK : t.restK, t);
     return mealPlanFor(date, m.kcal, m.p, p.diet, swapsFor(date, d), p.avoid, p.foodSwap, p.cuisine); });
 }
-const PREP = ['chicken', 'thigh', 'beef', 'rump', 'salmon', 'barra', 'prawns', 'tofu', 'tempeh', 'tvp', 'rice', 'quinoa', 'pasta', 'noodles', 'potato', 'sweetpot', 'veg', 'lentils', 'chickpeas', 'blackbeans', 'egg'];
+const PREP = ['chicken', 'thigh', 'beef', 'rump', 'salmon', 'barra', 'prawns', 'tofu', 'tempeh', 'tvp', 'rice', 'quinoa', 'pasta', 'noodles', 'potato', 'sweetpot', 'veg', 'lentils', 'chickpeas', 'blackbeans', 'egg', 'edamame'];
 function mealPrep(ahead) {
   const p = prof(), start = shopStart(todayStr(), p.shopDay == null ? 6 : p.shopDay, ahead), halves = { 1: [[0, 7]], 2: [[0, 4], [4, 3]], 3: [[0, 3], [3, 2], [5, 2]] }[p.prepN || 2] || [[0, 4], [4, 3]], which = p.prepWhich || 'ld';
   return halves.map(([off, n]) => { const dates = []; for (let i = 0; i < n; i++) dates.push(addDays(start, off + i)); const plans = plansFor(dates), tot = {}, meals = {};
+    const boxes = []; plans.forEach((pl, di) => pl.meals.forEach(m => { if (['l', 'd', 'b'].includes(m.slot) && ((which.includes('l') && m.slot === 'l') || (which.includes('d') && m.slot === 'd') || (which.includes('b') && m.slot === 'b'))) boxes.push({ date: dates[di], slot: m.slot, name: m.name, items: m.items }); }));
     plans.forEach(pl => pl.meals.forEach(m => { if ((which.includes('l') && m.slot === 'l') || (which.includes('d') && m.slot === 'd') || (which.includes('b') && m.slot === 'b')) { meals[m.name] = (meals[m.name] || 0) + 1; m.items.forEach(([id, a]) => { if (PREP.includes(id)) tot[id] = (tot[id] || 0) + a * (p.people || 1); }); } }));
-    return { day: dates[0], n, cont: Object.keys(meals).reduce((a, k) => a + meals[k], 0) * (p.people || 1), meals, items: Object.keys(tot).map(id => ({ id, text: id === 'rice' || id === 'quinoa' ? Math.round(tot[id] * 0.4 / 10) * 10 + ' g dry, ' + Math.round(tot[id] / 10) * 10 + ' g cooked' : id === 'egg' ? Math.round(tot[id]) + '' : tot[id] >= 1000 ? (tot[id] / 1000).toFixed(1) + ' kg' : Math.round(tot[id] / 10) * 10 + ' g', name: FOOD[id][0].replace(', raw', '').replace(', drained', '') })) }; });
+    return { boxes, people: p.people || 1, day: dates[0], n, cont: Object.keys(meals).reduce((a, k) => a + meals[k], 0) * (p.people || 1), meals, items: Object.keys(tot).map(id => ({ id, text: id === 'rice' || id === 'quinoa' ? Math.round(tot[id] * 0.4 / 10) * 10 + ' g dry, ' + Math.round(tot[id] / 10) * 10 + ' g cooked' : id === 'egg' ? Math.round(tot[id]) + '' : tot[id] >= 1000 ? (tot[id] / 1000).toFixed(1) + ' kg' : Math.round(tot[id] / 10) * 10 + ' g', name: FOOD[id][0].replace(', raw', '').replace(', drained', '') })) }; });
 }
+const COOKED_F = { chicken: 0.75, thigh: 0.75, beef: 0.75, rump: 0.75, salmon: 0.8, barra: 0.8, prawns: 0.8, tofu: 0.9, tempeh: 1, potato: 0.8, sweetpot: 0.8, veg: 0.75 };   // weight left after cooking
 const COOK = {
   rice: ['Rinse the rice, cook with 1.5 parts water: rice cooker, or simmer covered 12 to 15 min. Spread on a tray to cool.', 900], quinoa: ['Rinse quinoa, simmer in 2 parts water for 12 min, rest 5 min covered.', 780],
   pasta: ['Boil pasta in salted water 1 min under the packet time. Drain, toss with a little oil.', 600], noodles: ['Soak or boil noodles per the packet, rinse cold.', 300],
@@ -1911,13 +1944,19 @@ const COOK = {
   salmon: ['Fish is best cooked fresh: keep it in the fridge and bake 12 to 15 min at 200 °C on the day.', 0], barra: ['Fish is best cooked fresh: bake 12 to 15 min on the day.', 0], prawns: ['Cook prawns on the day: 2 to 3 min in a hot pan.', 0],
   tofu: ['Press tofu, cube, bake at 200 °C for 25 min, turning once.', 1500], tempeh: ['Slice tempeh, pan-fry 4 min a side.', 480], tvp: ['Rehydrate TVP in hot stock 10 min.', 600],
   veg: ['Roast a tray of mixed veg at 200 °C for 20 to 25 min, or steam 5 min to keep it crisp.', 1350], lentils: ['Drain and rinse the lentils.', 0], chickpeas: ['Drain and rinse the chickpeas; roast 20 min for crunch if you like.', 0], blackbeans: ['Drain and rinse the beans.', 0],
-  egg: ['Boil eggs 9 min, cool in cold water, peel.', 540]
+  egg: ['Boil eggs 9 min, cool in cold water, peel.', 540],
+  edamame: ['Boil or microwave edamame 3 to 4 min, drain.', 240]
 };
 function cookSteps(h) {
   const st = [['Get set: oven to 200 °C, clean containers out, kettle on.', 0]];
-  const order = ['rice', 'quinoa', 'potato', 'sweetpot', 'chicken', 'thigh', 'tofu', 'veg', 'beef', 'rump', 'tempeh', 'tvp', 'pasta', 'noodles', 'egg', 'lentils', 'chickpeas', 'blackbeans', 'salmon', 'barra', 'prawns'];
+  const order = ['rice', 'quinoa', 'potato', 'sweetpot', 'chicken', 'thigh', 'tofu', 'veg', 'beef', 'rump', 'tempeh', 'tvp', 'pasta', 'noodles', 'egg', 'edamame', 'lentils', 'chickpeas', 'blackbeans', 'salmon', 'barra', 'prawns'];
   order.forEach(id => { const it = h.items.find(x => x.id === id); if (it && COOK[id]) { const nm = it.name.replace(/^cooked /i, ''); st.push([nm.charAt(0).toUpperCase() + nm.slice(1) + ', ' + it.text + ': ' + COOK[id][0], COOK[id][1]]); } });
-  st.push(['Portion into ' + h.cont + ' containers, one per meal: ' + Object.keys(h.meals).map(k => k + (h.meals[k] > 1 ? ' ×' + h.meals[k] : '')).join(', ') + '. Use the Week tab for each day’s amounts.', 0]);
+  st.push(['Get ' + h.cont + ' containers out and label each one with its day and meal. Weigh straight into the container on kitchen scales (tare it first).', 0]);
+  (h.boxes || []).forEach(b => {
+    const inBox = [], later = [];
+    b.items.forEach(([id, a]) => { const f = COOKED_F[id]; if (PREP.includes(id) && id !== 'egg') inBox.push(f ? Math.round(a * f / 5) * 5 + ' g cooked ' + FOOD[id][0].replace(/, raw$/, '').replace(/^cooked /, '') : itemText([id, a]).replace(/^cooked /, '')); else if (id === 'egg') inBox.push(itemText([id, a])); else later.push(itemText([id, a])); });
+    st.push([dateLabel(b.date, { weekday: 'short' }) + ' ' + { b: 'breakfast', l: 'lunch', d: 'dinner' }[b.slot] + ' · ' + b.name + (h.people > 1 ? ' (make ' + h.people + ')' : '') + ': ' + (inBox.join(', ') || 'nothing to batch') + (later.length ? '. Add on the day: ' + later.join(', ') : '') + '.', 0]);
+  });
   st.push(['Cool for up to an hour, then fridge. Eat within 4 days; freeze anything for later in the week and label it.', 0]);
   return st;
 }
@@ -1975,8 +2014,9 @@ function viewGrocery() {
     ${(() => { const mn = stateView().menu; return mn && mn.week === g.start && mn.confirmed ? `<section class="card"><div class="card-head"><h2>Menu chosen</h2>${chip('good', 'Step 1 done')}</div><div class="actions"><button class="btn" data-action="go" data-to="menu">Change this week’s menu</button></div></section>` : ''; })()}
     ${S.ui.onboard ? `<section class="card"><p>Shop for this list, then you are set. Your first session and meals are on Today.</p><div class="actions"><button class="btn primary" data-action="onboard-done">Start today</button></div></section>` : ''}
     ${(S.state.grocery && S.state.grocery.week === g.start && S.state.grocery.doneAt) ? `<section class="card"><div class="card-head"><h2>Shopping completed</h2>${chip('good', 'Done')}</div><p class="note">Next: batch-cook with the meal prep below, or cook day by day from Today.</p><div class="actions"><button class="btn primary" data-action="jump" data-to="prep">Meal prep</button><button class="btn" data-action="go" data-to="today">Cook day by day</button><button class="btn quiet" data-action="shop-undo">Undo</button></div></section>` : ''}
+    <details class="card fold" data-fold="groc"${isOpenDef('groc') ? ' open' : ''}><summary><h2>Grocery list</h2><span class="right meta">${got ? got + ' of ' + n + ' ticked' : n + ' items'}</span></summary>
     <section class="card groc">${g.list.map(a => `<h3>${a.title}</h3>${a.items.map(it => `<label class="row${st[it.id] ? ' got' : ''}"><input type="checkbox" data-change="groc" data-id="${it.id}" data-week="${g.start}"${st[it.id] ? ' checked' : ''}><span class="nm">${esc(it.name.charAt(0).toUpperCase() + it.name.slice(1))}</span><span class="amt">${esc(it.text)}</span>${groceryAlts(it.id).length > 1 ? `<button class="btn quiet sw" data-action="groc-swap" data-id="${it.id}" aria-label="Swap ${esc(it.name)}">${S.ui.gswap === it.id ? 'Close' : 'Swap'}</button>` : ''}</label>${S.ui.gswap === it.id ? `<div class="quick" style="margin:0 0 8px 34px">${groceryAlts(it.id).filter(a => a !== it.id).map(a => { const conv = swapItem([it.id, it.amt], a), sh = shopAmount(a, conv[1]); return `<button class="btn" data-action="groc-to" data-id="${it.id}" data-to="${a}">${a === groceryOrig(it.id) ? 'Back to ' : 'Change to '}${esc(sh.name)}, ${esc(sh.text)}</button>`; }).join('')}</div>` : ''}`).join('')}`).join('')}
-      <div class="actions" style="margin-top:14px">${(S.state.grocery && S.state.grocery.week === g.start && S.state.grocery.doneAt) ? '' : `<button class="btn primary" data-action="shop-done" data-week="${g.start}">Shopping completed</button>`}<button class="btn" data-action="groc-share">Share list</button>${got ? '<button class="btn quiet" data-action="groc-clear">Untick all</button>' : ''}</div></section>
+      <div class="actions" style="margin-top:14px">${(S.state.grocery && S.state.grocery.week === g.start && S.state.grocery.doneAt) ? '' : `<button class="btn primary" data-action="shop-done" data-week="${g.start}">Shopping completed</button>`}<button class="btn" data-action="groc-share">Share list</button>${got ? '<button class="btn quiet" data-action="groc-clear">Untick all</button>' : ''}</div></section></details>
     ${prepCard(ahead)}
     <p class="fine">Amounts cover every planned meal for the week at your portions, rounded up to what shops sell. Cooked rice and quinoa are listed as dry weight. ${skip.length ? 'Leaving out ' + esc(skip.join(', ')) + '. ' : ''}Tap Swap on any item to trade it for an alternative: your meals change to match. Swap a meal on Today and the list follows too. Change foods, shopping day or people in Profile.${ex ? ' This is the example plan until you set up.' : ''}</p>
   </div>`;
@@ -2213,6 +2253,7 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 3200);
 }
 function go(tab) {
+  const v = document.getElementById('view'); if (v) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); setTimeout(() => v.classList.remove('enter'), 900); }
   S.tab = tab;
   try { if (location.hash !== '#' + tab) location.hash = tab; } catch (e) { /* hash may be unavailable in this frame */ }
   render(); document.getElementById('main').scrollTop = 0;
@@ -2643,7 +2684,7 @@ const actions = {
     try { const list = await searchOFF(q); S.ui.fxOff = { q, list }; if (!list.length) toast('No products found. Try the brand and product name.'); } catch (e) { toast('Could not reach the product database. Check your connection.'); }
     S.ui.fxBusy = false; render(); },
   min: el => { const u = uiPref(), k = 'min_' + el.dataset.k; u[k] = !u[k]; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); const c = document.getElementById(el.dataset.k); if (c) c.scrollIntoView({ block: 'start' }); },
-  'day-done': el => { const u = uiPref(); if (el.dataset.v === '1') { u.doneDay = todayStr(); Object.keys(u).forEach(x => { if (x.startsWith('open_')) delete u[x]; }); } else delete u.doneDay; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } stopTimer(); render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; if (el.dataset.v === '1') toast('Nice work. See you tomorrow.'); },
+  'day-done': el => { const u = uiPref(); if (el.dataset.v === '1') { u.doneDay = todayStr(); Object.keys(u).forEach(x => { if (x.startsWith('open_')) delete u[x]; }); } else delete u.doneDay; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } stopTimer(); render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; if (el.dataset.v === '1') { const c = complimentFor(); u.praise = c; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); toast(c); } },
   'edit-profile': () => { S.ui.editing = !S.ui.editing; S.ui.saved = null; render(); const el = document.getElementById(S.ui.editing ? 'setup-form' : 'setup-summary'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   jump: el => { if (el.dataset.to === 'plan') { go('plan'); return; } const t = document.getElementById(el.dataset.to); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
   'import-later': () => { S.state = Object.assign({}, S.state, { importSkip: Date.now() }); persistState(); render(); },
