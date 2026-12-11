@@ -1051,7 +1051,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.13d';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.13e';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1325,7 +1325,7 @@ function checkinCard(today, d, days) {
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
       <div class="ringday"><span class="legend" id="lg-ring">Rings from the Fitness app for</span><div class="seg" role="radiogroup" aria-labelledby="lg-ring">${radio('ringday', 'y', 'Yesterday', ringDay)}${radio('ringday', 't', 'Today', ringDay)}</div></div>
       <div class="grid2">${field('ci-steps', 'Steps', rd.steps || '', '', '8500', 'numeric')}${field('ci-active', 'Move', act, unit(), unit() === 'kJ' ? '2300' : '550', 'numeric')}${field('ci-ex', 'Exercise', rd.exerciseMin || '', 'min', '45', 'numeric')}</div>
-      <div class="actions">${S.aiImages ? `<button type="button" class="btn" data-action="scan"${S.scan.busy ? ' disabled' : ''}>${S.scan.busy ? 'Reading…' : 'Fill from screenshots'}</button>` : ''}<button class="btn primary" type="submit">Save check-in</button><button type="button" class="btn quiet" data-action="go-import">Import from Apple Health</button></div>
+      <div class="actions">${S.aiImages ? `<button type="button" class="btn" data-action="scan"${S.scan.busy ? ' disabled' : ''}>${S.scan.busy ? 'Reading…' : 'Fill from screenshots'}</button>` : ''}<button class="btn primary" type="submit">Save check-in</button></div>
       <p class="note" id="ci-note" aria-live="polite" style="margin-top:10px">${esc(S.scan.note)}</p>
     </form>
   </details>`;
@@ -1855,7 +1855,7 @@ function importCard() {
     <p class="legend" style="margin-top:14px">Catch-up: the full Health export</p>
     <p class="note">Also brings in Apple Watch workouts (strength, swim, run, ride and others), shown on that day. Brings in up to two years of steps, Move, exercise minutes, sleep, resting heart rate and weight from an Apple Health export. The file is read on this phone and never uploaded. Only the daily totals are saved.</p>
     <ol class="steps"><li>In the Health app, tap your picture at the top right.</li><li>Tap Export All Health Data, then Export. A long history takes a few minutes.</li><li>Choose Save to Files.</li><li>Come back here, tap Import and pick export.zip.</li></ol>
-    <div class="fset" style="margin-top:14px"><span class="legend" id="lg-imprange">How far back</span><div class="seg" role="radiogroup" aria-labelledby="lg-imprange">${radio('imprange', '1w', 'Last week', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '3m', '3 months', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '1y', '1 year', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '2y', '2 years', S.draft.imprange || (li ? '1w' : '2y'))}</div></div>
+    <div class="fset" style="margin-top:14px"><span class="legend" id="lg-imprange">How far back</span><div class="seg" role="radiogroup" aria-labelledby="lg-imprange">${radio('imprange', '1d', 'Yesterday', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '1w', 'Last week', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '3m', '3 months', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '1y', '1 year', S.draft.imprange || (li ? '1w' : '2y'))}${radio('imprange', '2y', '2 years', S.draft.imprange || (li ? '1w' : '2y'))}</div></div>
     ${imp.busy ? `<div class="meter" role="progressbar" aria-label="Reading the export" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${imp.pct}"><i id="imp-bar" style="width:${imp.pct}%"></i></div><div class="actions"><button class="btn" data-action="health-stop">Stop</button></div>` : `<div class="actions"><button class="btn primary" data-action="health-pick">Import export.zip</button></div>`}
     <p class="note${imp.err ? ' err' : ''}" id="imp-note" aria-live="polite" style="margin-top:10px">${esc(imp.note)}</p>
     <p class="note" id="imp-save" aria-live="polite" style="margin-top:6px">${esc(saveLine())}</p></section>`;
@@ -2470,11 +2470,11 @@ async function healthText(file) {
   } else if (best.method !== 0) fail('That zip uses a format this app cannot open. In the Files app, tap it to unzip, then pick export.xml.');
   return { stream: raw.pipeThrough(new TextDecoderStream()), size: best.usize || best.csize * 12 };
 }
-const IMP_DAYS = { '1w': 8, '3m': 90, '1y': 365, '2y': 730 };
+const IMP_DAYS = { '1d': 1, '1w': 8, '3m': 90, '1y': 365, '2y': 730 };
 const IMPORT_FIELDS = [['hrv', 'HRV'], ['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
 async function importHealth(file) {
   if (guard() || S.imp.busy || !file) return;
-  const imp = S.imp, today = todayStr(), scan = healthScanner(addDays(today, -(IMP_DAYS[S.draft.imprange] || 730)));
+  const imp = S.imp, today = todayStr(), scan = healthScanner(addDays(today, -(IMP_DAYS[S.draft.imprange || (S.state.lastImport ? '1w' : '2y')] || 730)));
   imp.busy = true; imp.pct = 0; imp.err = false; imp.stopped = false; imp.save = null; imp.note = 'Opening the export…'; render();
   try {
     const src = await healthText(file); impReader = src.stream.getReader();
