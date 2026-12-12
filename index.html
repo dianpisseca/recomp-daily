@@ -1066,7 +1066,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14z';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.15a';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1714,7 +1714,7 @@ function compareCard(days, today, mode) {
     <p class="note" style="margin-top:10px">${note}</p></section>`;
 }
 function liftCard(p) {
-  const H = S.state.hist || {}, keys = Object.keys(H).filter(k => k.endsWith(':' + p.equipment) && H[k].length >= 2);
+  const H = S.state.hist || {}, keys = Object.keys(H).filter(k => k.endsWith(':' + p.equipment) && EX[k.split(':')[0]] && H[k].length >= 2);
   if (!keys.length) return `<section class="card"><div class="card-head"><h2>Lift history</h2></div><p class="note">Log two sessions to see a chart for each lift.</p></section>`;
   const sel = keys.includes(S.draft.liftk) ? S.draft.liftk : keys[0], h = H[sel], slot = sel.split(':')[0], nm = limitName(slot, p) || EX[slot][p.equipment] || EX[slot].gym;
   const W = 340, Hh = 170, L = 36, R = 46, T = 12, B = 24, n = h.length, vals = h.map(x => x.e), ticks = niceTicks(Math.min.apply(null, vals) * 0.95, Math.max.apply(null, vals) * 1.05, 4), lo = ticks[0], hi = ticks[ticks.length - 1];
