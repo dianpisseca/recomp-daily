@@ -28,7 +28,9 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
-html,body{height:100%;min-height:100dvh;margin:0;overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{position:relative}
+@media (display-mode: standalone){html{height:calc(100% + env(safe-area-inset-top,0px))}}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 /* opened from the Home Screen the page runs under the status bar: a strip in the slab colour keeps the clock readable */
 body::before{content:"";position:fixed;z-index:9;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--slab)}
@@ -36,7 +38,7 @@ button,input{font:inherit;color:inherit}
 h1,h2,p,ul,ol{margin:0}
 ul{padding:0;list-style:none}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.app{position:fixed;top:0;bottom:0;left:0;right:0;height:auto;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);display:flex;flex-direction:column;background:var(--bg)}
+.app{position:absolute;top:0;bottom:0;left:0;right:0;height:auto;max-width:560px;margin:0 auto;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);display:flex;flex-direction:column;background:var(--bg)}
 .main{position:relative;flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}   /* positioned, so hidden form inputs scroll with the content instead of stretching the page */
 .stack{display:flex;flex-direction:column;gap:14px;padding:14px 16px 28px}
 
@@ -1066,7 +1068,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.15h';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.15i';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1446,7 +1448,7 @@ function trainCard(tp, p, d, t) {
     ${tp.done || doneList(d).length ? '' : `<div class="warmup"><span class="legend" style="color:var(--accent)">Warm-Up</span><p>5 minutes of easy cardio (bike, rower or brisk walk)${warmTop ? ', then <b>' + esc(warmTop.split(':')[0]) + '</b>:' + esc(warmTop.slice(warmTop.indexOf(':') + 1)) : ''}.</p></div>`}
     <ul class="rows">${rows}</ul>
     ${(() => { const fz = finisherFor(tp.sid, p, todayStr()); return `<div class="bonus"><span class="legend">Bonus finisher ${chip('', 'Optional')}</span><ul class="rows"><li class="row"><input type="checkbox" class="check" id="ex-fin" data-change="ex-done" data-slot="finisher"${dn.finisher ? ' checked' : ''}${tp.done ? ' disabled' : ''}><div><label class="ex-name" for="ex-fin">${esc(fz[0])}</label><div class="ex-dose">${esc(fz[1])} · about 100 to 150 ${unit() === 'kJ' ? 'kcal' : unit()}, not eaten back</div></div></li></ul></div>`; })()}
-    <div class="actions">${tp.done ? `<button class="btn primary" data-action="another">Another session</button><button class="btn quiet" data-action="undo-session">Undo</button><button class="btn quiet" data-action="clear-today">Clear today</button>` : `<button class="btn primary" data-action="finish">Finish session</button><button class="btn quiet" data-action="superset">Supersets: ${uiPref().superset ? 'on' : 'off'}</button><button class="btn quiet" data-action="day-flag" data-k="restToday" data-v="1">Not today</button>`}</div>
+    <div class="actions">${tp.done ? `<button class="btn primary" data-action="another">Another session</button><button class="btn quiet" data-action="undo-session">Undo</button>` : `<button class="btn primary" data-action="finish">Finish session</button><button class="btn quiet" data-action="superset">Supersets: ${uiPref().superset ? 'on' : 'off'}</button><button class="btn quiet" data-action="day-flag" data-k="restToday" data-v="1">Not today</button>`}</div>
     ${tp.done && !d.flowDone ? `<div class="flow" id="flow">${flowStep(d.rpeSession ? 'again' : 'rate')}</div>` : ''}</section>`;
 }
 const WAKE = { '5.5': 5.5, '6': 6, '6.5': 6.5, '7': 7, '7.5': 7.5, '8': 8 };
