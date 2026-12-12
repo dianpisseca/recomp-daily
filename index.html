@@ -117,7 +117,7 @@ details>summary{list-style:none;cursor:pointer}
 details>summary::-webkit-details-marker{display:none}
 details.card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
 details.card>summary .right{display:inline-flex;align-items:center;gap:10px}
-details.card>summary .sumlines{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-3)}#your-data>summary,#setup-summary>summary{flex-wrap:wrap}.plates{margin:4px 0 0;font-size:13px}
+details.card>summary .sumlines{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-3)}#your-data>summary,#setup-summary>summary{flex-wrap:wrap}.plates{margin:4px 0 0;font-size:13px}.linkbtn{background:none;border:0;padding:4px 0 10px;color:var(--accent);font:600 13px var(--sans,inherit);cursor:pointer;display:block}.hint{position:relative;padding-right:28px}.hint .x{position:absolute;top:-4px;right:-6px;background:none;border:0;color:var(--ink-3);font-size:18px;padding:4px 8px;cursor:pointer}
 details.card>summary .right::after,.recipe>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);display:inline-block;margin-left:2px}
 details.card[open]>summary .right::after,.recipe[open]>summary::after{transform:rotate(-135deg)}
 details.card[open]>summary{margin-bottom:14px}
@@ -1057,7 +1057,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14n';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14o';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1328,12 +1328,9 @@ function checkinCard(today, d, days) {
     <summary><h2>Check In</h2><span class="right">${logged ? chip('good', 'Logged') : chip('', 'To do')}</span></summary>
     <form data-action="save-checkin" novalidate>
       <p class="note" style="margin-bottom:10px">Your health data this morning</p>
-      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="daily-paste">Import from Apple Health</button><button type="button" class="btn quiet sm" data-action="go-import">Set up</button></div>
+      <div class="actions" style="margin:0 0 2px"><button type="button" class="btn primary" data-action="daily-paste">Paste Shortcut</button></div><button type="button" class="linkbtn" data-action="go-import">Set up Shortcut</button>
       <p class="note" style="font-size:12.5px;margin:0 0 10px">or enter manually</p>
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
-      <details class="recipe" data-ui="comp"${S.ui.comp ? ' open' : ''}><summary>More from your Renpho scale</summary>
-        <div class="actions" style="margin:8px 0"><button type="button" class="btn" data-action="renpho-photo">${S.ui.labelBusy === 'renpho' ? 'Reading…' : 'Read a Renpho screenshot'}</button></div><input type="file" id="renpho-file" accept="image/*" hidden>
-        <div class="grid2">${COMP.map(c => field('ci-' + c[0], c[1], d[c[0]] != null ? d[c[0]] : '', c[2], 'optional', 'decimal')).join('')}</div></details>
       <div class="ringday"><span class="legend" id="lg-ring">Rings from the Fitness app for</span><div class="seg" role="radiogroup" aria-labelledby="lg-ring">${radio('ringday', 'y', 'Yesterday', ringDay)}${radio('ringday', 't', 'Today', ringDay)}</div></div>
       <div class="grid2">${field('ci-steps', 'Steps', rd.steps || '', '', '8500', 'numeric')}${field('ci-active', 'Move', act, unit(), unit() === 'kJ' ? '2300' : '550', 'numeric')}${field('ci-ex', 'Exercise', rd.exerciseMin || '', 'min', '45', 'numeric')}</div>
       <div class="actions">${S.aiImages ? `<button type="button" class="btn" data-action="scan"${S.scan.busy ? ' disabled' : ''}>${S.scan.busy ? 'Reading…' : 'Fill from screenshots'}</button>` : ''}<button class="btn primary" type="submit">Save check-in</button></div>
@@ -1397,8 +1394,8 @@ function trainCard(tp, p, d, t) {
     ${(d.workouts || []).length ? `<ul class="done-list" aria-label="Apple Watch workouts">${d.workouts.map(w => `<li><span>${esc(WORKOUT_NAME(w.type))} · ${w.min} min${w.kcal ? ' · ' + fmtE(w.kcal) + ' ' + unit() : ''}</span>${chip('good', w.src === 'watch' ? 'Apple Watch' : 'Logged')}</li>`).join('')}</ul>` : ''}
     ${doneList(d).length ? `<ul class="done-list" aria-label="Finished today">${doneList(d).map(x => { const sid = typeof x === 'object' ? x.sid : x; return `<li><span>${esc((SESSIONS[sid] || {}).name || sid)}${x && x.prs && x.prs.length ? ` <span class="pr">★ ${x.prs.length} PB</span>` : ''}</span>${chip('good', 'Completed')}</li>`; }).join('')}</ul>${tp.done ? '' : '<p class="note" style="margin-bottom:6px">Bonus session: keep it lighter if you feel tired.</p>'}` : ''}
     ${tp.done ? '' : `<div class="legend">Session type</div><div class="seg pick" role="radiogroup" aria-label="Session type">${Object.keys(SESSIONS).map(k => `<input type="radio" name="sesspick" id="sp-${k}" value="${k}" data-change="sesspick"${k === tp.sid ? ' checked' : ''}><label for="sp-${k}">${esc(SESSIONS[k].name)}${k === tp.rot ? ' ★' : ''}</label>`).join('')}</div><p class="note" style="margin:-4px 0 8px">★ is next in your rotation. Pick another type and the rotation waits for you.</p>`}
-    <p class="note" style="margin-bottom:6px">${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log each set and tap ✓ to start the rest timer. When your best set hits the top of the rep range, the weight goes up next time.</p>
-    ${p.equipment === 'gym' || p.equipment === 'db' || p.fitness === 'new' || p.level === 'beginner' ? `<details class="recipe" data-ui="basics"${S.ui.basics != null ? (S.ui.basics ? ' open' : '') : (p.fitness === 'new' && phaseOf(p, todayStr()).wk < 2 ? ' open' : '')}><summary>Gym basics for beginners</summary><ul class="basics">
+    ${(() => { const hk = (ph.ramp ? 'ramp' : ph.deload ? 'deload' : 'wk') + ph.wk; return uiPref().hint === hk ? '' : `<p class="note hint" style="margin-bottom:6px"><button class="x" data-action="hint-x" data-k="${hk}" aria-label="Hide tip">×</button>${ph.ramp ? '<b>Easing-in week ' + (ph.wk + 1) + ' of 2:</b> two sets each and light weights, so your joints and muscles adapt without wrecking the next days. ' : ph.deload ? '<b>Deload week:</b> one set fewer and about 10% lighter. Planned rest that lets the next block go up again. ' : 'Week ' + (ph.wk + 1) + '. '}Warm up with five easy minutes, then two lighter sets of the first lift. ${p.fitness === 'new' || p.level === 'beginner' ? 'Leave two or three reps in the tank on every set.' : 'Finish each set with one or two reps left.'} Log each set and tap ✓ to start the rest timer. When your best set hits the top of the rep range, the weight goes up next time.</p>`; })()}
+    ${p.equipment === 'gym' || p.equipment === 'db' || p.fitness === 'new' || p.level === 'beginner' ? `<details class="recipe" data-ui="basics"${S.ui.basics ? ' open' : ''}><summary>Gym basics for beginners</summary><ul class="basics">
       ${p.equipment === 'gym' ? '<li><b>Bar weights:</b> a standard Olympic barbell is 20 kg; a women’s bar is 15 kg; EZ curl bars about 7 to 10 kg; Smith-machine bars vary (often 7 to 15 kg, check the label). The kg shown on the bar lifts includes the bar.</li><li><b>Loading plates:</b> (target − bar) ÷ 2 per side. 40 kg on a 20 kg bar = 10 kg each side. Always use clips.</li><li><b>Machines:</b> the pin number is the stack weight; numbers vary by brand, so log what the stack says.</li>' : ''}
       ${p.equipment === 'db' ? '<li><b>Dumbbells:</b> the kg shown is for each dumbbell unless it says one dumbbell.</li>' : ''}
       <li><b>Warm up:</b> 5 minutes easy cardio, then 1 to 2 light sets of the first lift (empty bar or half the weight).</li>
@@ -1822,9 +1819,9 @@ function viewProfile() {
         <tr><td>Cardio</td><td>${cardioList(sp).map(k => ({ walk: 'walking', swim: 'swimming', cycle: 'cycling', run: 'running' })[k]).join(', ')}</td></tr>
         <tr><td>Food</td><td>${{ any: 'Everything', pesc: 'Pescatarian', veg: 'Vegetarian', vegan: 'Vegan' }[sp.diet]}, ${sp.carbs || 'moderate'} carb${sp.window && sp.window !== 'none' ? ', ' + sp.window + ' h fast' : ''}${(sp.avoid || []).length ? ', no ' + esc(sp.avoid.map(k => AVOID_NAME[k].toLowerCase()).join(', ')) : ''}</td></tr>
         <tr><td>Groceries</td><td>${DN[sp.shopDay == null ? 6 : sp.shopDay]}s, for ${sp.people || 1}</td></tr></tbody></table></details>`;
-  const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['plan', 'Plan & pace'], ['setup-summary', 'Details'], ['your-numbers', 'Energy'], ['health-import', 'Health import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
+  const jump = ex ? '' : `<nav class="jump" aria-label="Profile sections">${[['plan', 'Plan & pace'], ['setup-summary', 'Details'], ['your-numbers', 'Energy'], ['health-import', 'Data Import'], ['your-data', 'Your data']].map(j => `<button class="btn" data-action="jump" data-to="${j[0]}">${j[1]}</button>`).join('')}</nav>`;
   return `<header class="slab small">${slabTop('<span>Your plan settings</span>')}<h1 class="call">${ex ? 'Set up' : sp.name ? 'Hi ' + esc(sp.name) : 'Profile'}</h1>
-    <p class="slab-sub">${ex ? 'A minute of answers and the plan is yours.' : 'Tap Edit to change anything.'}</p></header>
+    ${ex ? '<p class="slab-sub">A minute of answers and the plan is yours.</p>' : ''}</header>
   <div class="stack">
     ${jump}${summary}
     <form class="card form" id="setup-form" data-action="save-profile" novalidate${editing ? '' : ' hidden'}>
@@ -1919,7 +1916,7 @@ function parseDaily(txt) {        // RD1|steps=8123|move=512|ex=42|sleep=7.4|rhr
 }
 function importCard() {
   const li = S.state.lastImport, imp = S.imp, ld = S.state.lastDaily;
-  return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Health import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
+  return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Data Import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
     <p class="legend">Every day: one tap with a Shortcut</p>
     <p class="note">Run the Shortcut, then tap Paste Shortcut.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
     <div class="fset" style="margin-top:8px"><span class="legend" id="lg-rf">Steps, Move and exercise count for</span><div class="seg" role="radiogroup" aria-labelledby="lg-rf">${[['y', 'Yesterday (morning import)'], ['t', 'Today (evening import)']].map(o => radio('ringsfor', o[0], o[1], S.state.ringsFor || 'y')).join('')}</div></div>
@@ -1930,7 +1927,7 @@ function importCard() {
       <li>Add a <b>Text</b> action and type: RD1|steps=… |move=… |ex=… |sleep=… |rhr=… |hrv=… |weight=… |bf=… |lean=… placing each Statistics result after its = sign. Sleep in hours; leave out any you don’t track.</li>
       <li>Add <b>Copy to Clipboard</b>. Optional: an Automation to run it every morning or evening.</li></ol>
       <p class="note">Morning import: body data goes on today; steps, Move and exercise on yesterday.</p></details>
-    <details class="recipe" style="margin-top:8px"><summary>Catch-up: full Health export</summary>
+    <details class="recipe" style="margin-top:8px"><summary>Apple Health Import</summary>
     <p class="note">Adds workouts and history. Stays on this phone.</p>
     <ol class="steps"><li>In the Health app, tap your picture at the top right.</li><li>Tap Export All Health Data, then Export. A long history takes a few minutes.</li><li>Choose Save to Files.</li><li>Come back here, tap Import and pick export.zip.</li></ol>
     <div class="fset" style="margin-top:14px"><span class="legend" id="lg-imprange">How far back</span><div class="seg" role="radiogroup" aria-labelledby="lg-imprange">${[['1d', 'Yesterday'], ['tw', 'This week'], ['lw', 'Last week'], ['all', 'All time']].map(o => radio('imprange', o[0], o[1], S.draft.imprange || (li ? 'tw' : 'all'))).join('')}</div></div>
@@ -2240,8 +2237,8 @@ function beep() { try { if (!actx) return; [0, 0.25, 0.5].forEach(t0 => { const 
 function confetti() {
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas'), x = c.getContext('2d'), W = innerWidth, H = innerHeight, r = devicePixelRatio || 1; c.width = W * r; c.height = H * r; c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999'; document.body.appendChild(c); x.scale(r, r);
-  const col = ['#D7F75B', '#ffffff', '#5BF7C8', '#F75B9A', '#5BA8F7', '#F7C85B'], P = Array.from({ length: 160 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 80, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4, w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, c: col[Math.floor(Math.random() * col.length)] })), t0 = performance.now();
-  (function f(now) { const k = (now - t0) / 1000; x.clearRect(0, 0, W, H); P.forEach(p => { p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.globalAlpha = Math.max(0, 1 - Math.max(0, k - 2) / 1); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); }); if (k < 3) requestAnimationFrame(f); else c.remove(); })(t0);
+  const col = ['#D7F75B', '#ffffff', '#5BF7C8', '#F75B9A', '#5BA8F7', '#F7C85B'], P = Array.from({ length: 180 }, (_, i) => { const L = i % 2 === 0; return { x: L ? -10 : W + 10, y: H + 10, vx: (L ? 1 : -1) * (3 + Math.random() * 6), vy: -(9 + Math.random() * 8), w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, c: col[Math.floor(Math.random() * col.length)] }; }), t0 = performance.now();
+  (function f(now) { const k = (now - t0) / 1000; x.clearRect(0, 0, W, H); P.forEach(p => { p.vy += 0.14; p.vx *= 0.992; if (p.vy > 2.2) p.vy = 2.2; p.x += p.vx; p.y += p.vy; p.a += p.va; x.save(); x.globalAlpha = Math.max(0, 1 - Math.max(0, k - 4.5) / 1.5); x.translate(p.x, p.y); x.rotate(p.a); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); }); if (k < 6) requestAnimationFrame(f); else c.remove(); })(t0);
 }
 function startTimer(sec) { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) { /* no audio */ } timerEnd = Date.now() + sec * 1000; clearInterval(timerId); timerId = setInterval(tickTimer, 250); tickTimer(); }
 function stopTimer() { clearInterval(timerId); timerEnd = 0; const el = document.getElementById('timer'); if (el) el.hidden = true; }
@@ -2757,6 +2754,7 @@ const actions = {
     saveDay(today, { sets: all, exDone: dn, lifts }, true); render(); if (on) startTimer(+el.dataset.rest || 90); },
   'same-last': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, all = Object.assign({}, d.sets), slot = el.dataset.slot, n = +el.dataset.n, list = (all[slot] || []).slice();
     for (let k = 0; k < n; k++) { const o = Object.assign({}, list[k]); if (!o.done) { o.w = +el.dataset.w; if (el.dataset.r) o.r = +el.dataset.r; } list[k] = o; } all[slot] = list; saveDay(today, { sets: all }, true); render(); toast('Filled with last time: ' + el.dataset.w + ' kg'); },
+  'hint-x': el => { const u = uiPref(); u.hint = el.dataset.k; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); },
   'timer-stop': () => stopTimer(), 'timer-add': () => { timerEnd += 30000; tickTimer(); },
   'food-quick': el => { if (guard()) return; const q = QUICK[+el.dataset.k]; addFood(q[0], q[1], q[2]); },
   'food-add': () => { if (guard()) return; const n = (document.getElementById('fx-name').value || '').trim() || 'Something else', kv = num('fx-k', 1, unit() === 'kJ' ? 20000 : 5000), pv = num('fx-p', 0, 300);
