@@ -1063,7 +1063,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14w';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14x';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1608,7 +1608,7 @@ function weeklyReview(p, days, today, t) {
   return `<section class="card${sun ? ' flash' : ''}" id="review"><div class="card-head"><h2>Weekly review</h2>${streak ? chip('good', streak + (streak === 1 ? '-week streak' : '-week streak')) : ''}</div>
     <table class="kv"><tbody>
       <tr><td>Weight, 7-day average</td><td>${w.v ? w.v.toFixed(1) + ' kg' + (wp.v ? ' (' + (w.v - wp.v >= 0 ? '+' : '−') + Math.abs(w.v - wp.v).toFixed(1) + ')' : '') : 'Not enough weigh-ins'}</td></tr>
-      <tr><td>Sessions, last 7 days</td><td>${done} of ${need}</td></tr>
+      <tr><td>Sessions, last 7 days</td><td>${done}</td></tr>
       <tr><td>Steps, daily average</td><td>${st.v ? nf.format(Math.round(st.v)) + ' (goal ' + nf.format(t.stepGoal) + ')' : '—'}</td></tr>
       <tr><td>Sleep, nightly average</td><td>${sl.v ? fmtDur(sl.v) : '—'}</td></tr>
       ${(() => { const sc = sleepConsistency(days, today); return sc == null ? '' : `<tr><td>Sleep consistency</td><td>${sc}%${sc < 70 ? ' · keep bed and wake times within 30 min' : ''}</td></tr>`; })()}
@@ -1764,7 +1764,7 @@ function streakCard(p, days, today) {
       <p>This week: <b>${got} of ${can}</b> (${Math.round(pc * 100)}%).</p>
       <p class="note">Tip: tick your meals and finish your workouts in the app so it counts what you actually did.</p>
       <button class="btn primary" data-action="grade-help">Got it</button></div></div>` : ''}
-    <div class="tiles"><div class="tile"><div class="k">Protein</div><div class="v">${run('protein')}<small> days</small></div></div><div class="tile"><div class="k">Steps</div><div class="v">${run('steps')}<small> days</small></div></div><div class="tile"><div class="k">Sessions</div><div class="v">${run('train')}<small> in a row</small></div></div></div>
+    <div class="tiles"><div class="tile"><div class="k">Protein</div><div class="v">${run('protein')}<small> days</small></div></div><div class="tile"><div class="k">Steps</div><div class="v">${run('steps')}<small> days</small></div></div><div class="tile"><div class="k">Sessions</div><div class="v">${(() => { let n = sessN(days[today]); for (let i = 1; i < 60; i++) { const dd = addDays(today, -i), h = hit(dd); if (h.train === null) continue; if (!h.train) break; n += sessN(days[dd]); } return n; })()}<small> in a row</small></div></div></div>
     <p class="note" style="margin-top:8px">Last 7 days: ${got} of ${can} targets hit (${Math.round(pc * 100)}%).</p></section>`;
 }
 function viewProgress() {
@@ -1801,7 +1801,7 @@ function viewProgress() {
   <div class="stack">${streakCard(p, days, today)}${isExample() ? '' : compCard(days, today)}${monthlyReport(p, days, today)}${isExample() ? '' : liftCard(p)}${isExample() ? '' : prCard(p)}
     <div class="tiles two">
       <div class="tile"><div class="k">Weight, 7-day average</div><div class="v">${w7.length ? mean(w7).toFixed(1) : '–'}<small>kg</small></div><div class="s">${tr.delta != null ? (tr.delta <= 0 ? '−' : '+') + Math.abs(tr.delta).toFixed(1) + ' kg on last week' : w7.length + (w7.length === 1 ? ' weigh-in' : ' weigh-ins') + ' this week'}</div></div>
-      <div class="tile"><div class="k">Sessions this week</div><div class="v">${(() => { const mon = addDays(today, -((parseYmd(today).getDay() + 6) % 7)); return sessionsOver(days, mon, today); })()}<small>of ${p.trainDays.length}</small></div><div class="s">extra sessions count too</div></div>
+      <div class="tile"><div class="k">Sessions this week</div><div class="v">${(() => { const mon = addDays(today, -((parseYmd(today).getDay() + 6) % 7)); return sessionsOver(days, mon, today); })()}</div><div class="s">extra sessions count too</div></div>
       <div class="tile"><div class="k">Steps, 7-day average</div><div class="v">${st7.length ? nf.format(rnd(mean(st7), 10)) : '–'}</div><div class="s">goal ${nf.format(t.stepGoal)}</div></div>
       <div class="tile"><div class="k">Sleep, 7-night average</div><div class="v">${sl7.length ? fmtDur(mean(sl7)) : '–'}</div><div class="s">aim for 7 h or more</div></div>
     </div>
