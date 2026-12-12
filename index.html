@@ -1006,7 +1006,7 @@ function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   let meals = scaleMeals(chosen, kcal, protein);
   const sum = () => meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { kcal: 0, p: 0, c: 0, f: 0 });
   const short = protein - sum().p;
-  if (short > 15) {              // only when the recipes cannot carry the protein on their own
+  if (short > 8) {              // only when the recipes cannot carry the protein on their own
     const g = clamp(rnd(short / 0.8, 5), 15, 60), items = [[diet === 'vegan' || bad.has('whey') ? 'plantp' : 'whey', g]], shake = macrosOfItems(items);
     meals = scaleMeals(chosen, kcal - shake.kcal, protein - shake.p);
     meals.push(Object.assign({ slot: 'x', id: 'boost', name: 'Protein top-up shake', how: 'Shake with water and have it whenever suits.', items }, shake));
@@ -1021,7 +1021,7 @@ function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   };
   const gp = protein - sum().p;
   if (Math.abs(gp) > 6) fix(id => isPro(id) && id !== 'whey' && id !== 'plantp', 3, gp);
-  for (let i = 0; i < 2; i++) { const gk = kcal - sum().kcal; if (Math.abs(gk) > 20) fix(id => !isPro(id) && id !== 'oil', 2, gk); }
+  for (let i = 0; i < 4; i++) { const gk = kcal - sum().kcal; if (Math.abs(gk) > 20) fix(id => !isPro(id) && id !== 'oil', 2, gk); }
   return { meals, total: sum() };
 }
 
@@ -1270,7 +1270,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16u';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16v';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
