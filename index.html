@@ -1053,7 +1053,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14d';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14e';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1324,7 +1324,7 @@ function checkinCard(today, d, days) {
     <summary><h2>Check In</h2><span class="right">${logged ? chip('good', 'Logged') : chip('', 'To do')}</span></summary>
     <form data-action="save-checkin" novalidate>
       <p class="note" style="margin-bottom:10px">Your health data this morning</p>
-      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="shots-pick">${S.ui.labelBusy === 'shots' ? 'Reading…' : 'Read screenshots'}</button><button type="button" class="btn quiet sm" data-action="daily-paste">Paste from Shortcut</button></div><input type="file" id="shots-file" accept="image/*" multiple hidden><p class="note" style="font-size:12.5px;margin:0 0 6px">Screenshot the Health app Summary, the Fitness app and Renpho, then pick them all at once.</p>
+      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="daily-paste">Import from Apple Health</button><button type="button" class="btn quiet sm" data-action="go-import">Set up</button></div>
       <p class="note" style="font-size:12.5px;margin:0 0 10px">or enter manually</p>
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
       <details class="recipe" data-ui="comp"${S.ui.comp ? ' open' : ''}><summary>More from your Renpho scale</summary>
