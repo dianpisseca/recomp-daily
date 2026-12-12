@@ -117,7 +117,7 @@ details>summary{list-style:none;cursor:pointer}
 details>summary::-webkit-details-marker{display:none}
 details.card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
 details.card>summary .right{display:inline-flex;align-items:center;gap:10px}
-details.card>summary .sumlines{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-3)}#your-data>summary,#setup-summary>summary{flex-wrap:wrap}.plates{margin:4px 0 0;font-size:13px}.linkbtn{background:none;border:0;padding:4px 0 10px;color:var(--accent);font:600 13px var(--sans,inherit);cursor:pointer;display:block}.hint{position:relative;padding-right:28px}.hint .x{position:absolute;top:-4px;right:-6px;background:none;border:0;color:var(--ink-3);font-size:18px;padding:4px 8px;cursor:pointer}
+details.card>summary .sumlines{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-3)}#your-data>summary,#setup-summary>summary{flex-wrap:wrap}.plates{margin:4px 0 0;font-size:13px}.chipbtn{background:none;border:0;padding:0;cursor:pointer}.linkbtn{background:none;border:0;padding:4px 0 10px;color:var(--accent);font:600 13px var(--sans,inherit);cursor:pointer;display:block}.hint{position:relative;padding-right:28px}.hint .x{position:absolute;top:-4px;right:-6px;background:none;border:0;color:var(--ink-3);font-size:18px;padding:4px 8px;cursor:pointer}
 details.card>summary .right::after,.recipe>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);display:inline-block;margin-left:2px}
 details.card[open]>summary .right::after,.recipe[open]>summary::after{transform:rotate(-135deg)}
 details.card[open]>summary{margin-bottom:14px}
@@ -1057,7 +1057,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14o';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14p';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1725,7 +1725,8 @@ function streakCard(p, days, today) {
   const run = k => { let n = 0; for (let i = 1; i < 60; i++) { const h = hit(addDays(today, -i)); if (h[k] === null) continue; if (!h[k]) break; n++; } return n + (hit(today)[k] ? 1 : 0); };
   let got = 0, can = 0; for (let i = 1; i <= 7; i++) { const h = hit(addDays(today, -i)); ['steps', 'protein', 'train'].forEach(k => { if (h[k] !== null) { can++; if (h[k]) got++; } }); }
   const pc = can ? got / can : 0, grade = pc >= 0.85 ? 'A' : pc >= 0.7 ? 'B' : pc >= 0.5 ? 'C' : 'D';
-  return `<section class="card" id="streaks"><div class="card-head"><h2>Streaks</h2>${chip(pc >= 0.7 ? 'good' : pc >= 0.5 ? '' : 'warn', 'Week grade ' + grade)}</div>
+  return `<section class="card" id="streaks"><div class="card-head"><h2>Streaks</h2><button class="chipbtn" data-action="grade-help" aria-expanded="${S.ui.gradeHelp ? 'true' : 'false'}">${chip(pc >= 0.7 ? 'good' : pc >= 0.5 ? '' : 'warn', 'Week grade ' + grade + ' ⓘ')}</button></div>
+    ${S.ui.gradeHelp ? `<p class="note" style="margin:0 0 10px">Last 7 days: steps goal, 90% of protein (ticked in Eat) and logged sessions. A 85%+ · B 70% · C 50% · D under 50%.</p>` : ''}
     <div class="tiles"><div class="tile"><div class="k">Protein</div><div class="v">${run('protein')}<small> days</small></div></div><div class="tile"><div class="k">Steps</div><div class="v">${run('steps')}<small> days</small></div></div><div class="tile"><div class="k">Sessions</div><div class="v">${run('train')}<small> in a row</small></div></div></div>
     <p class="note" style="margin-top:8px">Last 7 days: ${got} of ${can} targets hit (${Math.round(pc * 100)}%).</p></section>`;
 }
@@ -2754,6 +2755,7 @@ const actions = {
     saveDay(today, { sets: all, exDone: dn, lifts }, true); render(); if (on) startTimer(+el.dataset.rest || 90); },
   'same-last': el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, all = Object.assign({}, d.sets), slot = el.dataset.slot, n = +el.dataset.n, list = (all[slot] || []).slice();
     for (let k = 0; k < n; k++) { const o = Object.assign({}, list[k]); if (!o.done) { o.w = +el.dataset.w; if (el.dataset.r) o.r = +el.dataset.r; } list[k] = o; } all[slot] = list; saveDay(today, { sets: all }, true); render(); toast('Filled with last time: ' + el.dataset.w + ' kg'); },
+  'grade-help': () => { S.ui.gradeHelp = !S.ui.gradeHelp; render(); },
   'hint-x': el => { const u = uiPref(); u.hint = el.dataset.k; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); },
   'timer-stop': () => stopTimer(), 'timer-add': () => { timerEnd += 30000; tickTimer(); },
   'food-quick': el => { if (guard()) return; const q = QUICK[+el.dataset.k]; addFood(q[0], q[1], q[2]); },
