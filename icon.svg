@@ -8,6 +8,6 @@
   <rect width="512" height="512" fill="#0A0A0B"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#1E1F22" stroke-width="34"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#D7F75B" stroke-width="34" stroke-linecap="round" stroke-dasharray="895 1119" transform="rotate(-90 256 256)"/>
-  <path d="M150 340 L222 214 L262 280 L300 182 L362 340 Z" fill="url(#m)" stroke="url(#m)" stroke-width="10" stroke-linejoin="round"/>
-  <path d="M300 182 L282 226 L294 218 L300 228 L307 218 L319 226 Z" fill="#FFFFFF"/>
+  <path d="M146 350 L208 182 L256 266 L306 162 L366 350 L320 350 L301 268 L256 344 L211 274 L192 350 Z" fill="url(#m)" stroke="url(#m)" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M306 162 L289 210 L299 203 L306 214 L313 203 L324 210 Z" fill="#FFFFFF"/><path d="M208 182 L196 214 L203 209 L208 217 L213 209 L220 214 Z" fill="#FFFFFF" opacity=".85"/>
 </svg>
