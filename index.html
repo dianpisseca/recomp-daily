@@ -1071,10 +1071,12 @@ function shopAmount(id, amt) {           // cooked weights become what you buy, 
   if (FOOD[id][1] === 'g') return { name: FOOD[id][0].replace(', raw', ''), text: w(amt) };
   return { name: FOOD[id][0], text: String(Math.round(amt)) };
 }
+const EXTRAS = [['gochujang', /gochujang/i], ['soy sauce', /\bsoy\b(?! ?milk| ?yog| ?protein)|soy sauce|tamari\b/i], ['dark soy sauce', /dark soy/i], ['fish sauce', /fish sauce|nuoc cham/i], ['oyster sauce', /oyster sauce/i], ['hoisin sauce', /hoisin/i], ['kecap manis', /kecap manis/i], ['miso paste', /miso/i], ['sesame oil', /sesame oil/i], ['sesame seeds', /sesame seeds/i], ['rice vinegar', /rice vinegar|black vinegar/i], ['mirin', /mirin/i], ['sriracha or sambal', /sriracha|sambal/i], ['chilli crisp', /chilli crisp|chili crisp/i], ['chilli bean paste (doubanjiang)', /doubanjiang/i], ['red curry paste', /red curry/i], ['green curry paste', /green curry/i], ['massaman curry paste', /massaman/i], ['laksa paste', /laksa paste/i], ['tikka or tandoori spice', /tandoori|tikka/i], ['curry powder or garam masala', /garam masala|curry powder|butter chicken spice/i], ['tamarind', /tamarind/i], ['lemongrass', /lemongrass/i], ['kaffir lime leaves', /kaffir/i], ['fresh ginger', /ginger|galangal/i], ['garlic', /garlic/i], ['fresh chillies', /fresh chilli|sliced chilli|\bchillies\b|bird.s eye/i], ['limes', /\blime(?! leaves)/i], ['lemons', /\blemon(?!grass)/i], ['fresh herbs (coriander, mint, basil)', /coriander|\bmint\b|basil/i], ['spring onions', /spring onion|scallion/i], ['bean sprouts', /bean sprout/i], ['peanuts or crispy shallots', /crispy shallot/i], ['five-spice', /five-spice/i], ['Sichuan pepper', /sichuan/i], ['cumin', /cumin/i], ['smoked paprika', /paprika/i], ['oregano', /oregano/i], ['cinnamon', /cinnamon/i], ['vanilla', /vanilla/i], ['maple syrup', /maple/i], ['Dijon mustard', /dijon|mustard/i], ['taco or fajita spice', /taco spice|fajita/i], ['cornflour', /cornflour/i], ['stock cubes', /stock/i], ['baking powder', /baking powder/i]];
+function extrasFor(meals) { const by = {}; MEALS.forEach(m => { by[m.id] = m; }); const seen = {}; meals.forEach(m => { const t = ((by[m.id] || m).how || '') + ' ' + ((by[m.id] || m).name || ''); EXTRAS.forEach(([n, re]) => { if (re.test(t)) seen[n] = (seen[n] || 0) + 1; }); }); return Object.keys(seen).map(n => ({ id: 'x:' + n, name: n, text: seen[n] > 1 ? 'for ' + seen[n] + ' meals' : 'for 1 meal', extra: true })).sort((a, b) => a.name.localeCompare(b.name)); }
 function groceryFor(plans, people) {      // items carry amt, the raw total, so swaps can show amounts      // plans: meal plans for the week; returns aisles of { id, name, text }
   const tot = {};
   plans.forEach(pl => pl.meals.forEach(m => m.items.forEach(([id, amt]) => { tot[id] = (tot[id] || 0) + amt * (people || 1); })));
-  return AISLE_NAME.map(([k, title]) => ({ k, title, items: Object.keys(tot).filter(id => aisleOf(id) === k).map(id => Object.assign({ id, amt: tot[id] }, shopAmount(id, tot[id]))).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length);
+  return AISLE_NAME.map(([k, title]) => ({ k, title, items: Object.keys(tot).filter(id => aisleOf(id) === k).map(id => Object.assign({ id, amt: tot[id] }, shopAmount(id, tot[id]))).sort((a, b) => a.name.localeCompare(b.name)) })).filter(a => a.items.length).concat([{ k: 'extras', title: 'Sauces, spices and extras', note: 'Skip what you already have.', items: extrasFor([].concat(...plans.map(pl => pl.meals))) }].filter(a => a.items.length));
 }
 const shopStart = (today, shopDay, ahead) => { const back = (parseYmd(today).getDay() - shopDay + 7) % 7; return addDays(today, -back + (ahead ? 7 : 0)); };
 
@@ -1267,7 +1269,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16r';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16s';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -2336,7 +2338,7 @@ function groceryAhead() {        // late in the shopping week the next shop is t
   return (parseYmd(todayStr()).getDay() - sd + 7) % 7 >= 4;
 }
 function groceryOrig(id) { const fs = prof().foodSwap || {}; return Object.keys(fs).find(k => fs[k] === id) || id; }
-function groceryAlts(id) { const o = groceryOrig(id), p = prof(); return [o].concat(altsFor(o, 100, p.diet, p.avoid).map(a => a[0])); }
+function groceryAlts(id) { if (String(id).startsWith('x:')) return [id]; const o = groceryOrig(id), p = prof(); return [o].concat(altsFor(o, 100, p.diet, p.avoid).map(a => a[0])); }
 function viewGrocery() {
   { const ah = groceryAhead(), { start } = menuDates(ah), mn = stateView().menu;
     if (!(mn && mn.week === start && mn.confirmed)) return `<header class="slab small">${slabTop('<span>Groceries</span>')}<h1 class="call">Plan your week</h1><p class="slab-sub">Pick your meals, then shop the list.</p></header>
