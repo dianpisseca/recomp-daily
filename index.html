@@ -1027,9 +1027,9 @@ function weekStreak(p, days, today) {   // whole weeks in a row (Monday to Sunda
 const WORKOUT_NAME = t => ({ TraditionalStrengthTraining: 'Strength training', FunctionalStrengthTraining: 'Functional strength', Swimming: 'Swim', Running: 'Run', Walking: 'Walk', Cycling: 'Ride', HighIntensityIntervalTraining: 'HIIT', Yoga: 'Yoga', Hiking: 'Hike', Elliptical: 'Elliptical', Rowing: 'Rowing', CoreTraining: 'Core', Pilates: 'Pilates', Dance: 'Dance', CrossTraining: 'Cross training' })[t] || t.replace(/([a-z])([A-Z])/g, '$1 $2');
 const doneList = d => (d && Array.isArray(d.sessions) ? d.sessions : (d && d.sessionDone ? (d.extraDone || []).concat(d.session || '') : (d && d.extraDone) || []));
 const WATCH_LIFT = /Strength|Functional|Cross|HIIT|Core/i;
-function sessN(d) {          // sessions that count: ticked in the app, or (if chosen at setup) Apple Watch strength workouts
+function sessN(d) {          // sessions that count: ticked in the app, or (if chosen at setup) any Apple Watch workout
   if (!d) return 0; const src = typeof S !== 'undefined' && S.profile ? S.profile.sessSrc : null;
-  return src === 'watch' ? Math.max(Array.isArray(d.workouts) ? d.workouts.filter(w => WATCH_LIFT.test(w.type || '')).length : 0, d.watchSess || 0) : doneList(d).length;
+  return src === 'watch' ? Math.max(Array.isArray(d.workouts) ? d.workouts.length : 0, d.watchSess || 0) : doneList(d).length;
 }
 function sessionsOver(days, from, to) { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) n += sessN(days[d]); return n; }
 function latestOn(days, from, key, back) { for (let i = 0; i <= back; i++) { const d = addDays(from, -i), v = days[d] && days[d][key]; if (v > 0) return { date: d, v }; } return null; }
@@ -1063,7 +1063,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14t';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14u';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
