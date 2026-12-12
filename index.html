@@ -1053,7 +1053,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14b';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14c';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1324,7 +1324,7 @@ function checkinCard(today, d, days) {
     <summary><h2>Check In</h2><span class="right">${logged ? chip('good', 'Logged') : chip('', 'To do')}</span></summary>
     <form data-action="save-checkin" novalidate>
       <p class="note" style="margin-bottom:10px">Your health data this morning</p>
-      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="daily-paste">Import from Apple Health</button><button type="button" class="btn quiet sm" data-action="go-import">Set up</button></div>
+      <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="shots-pick">${S.ui.labelBusy === 'shots' ? 'Reading…' : 'Read screenshots'}</button><button type="button" class="btn quiet sm" data-action="daily-paste">Paste from Shortcut</button></div><input type="file" id="shots-file" accept="image/*" multiple hidden><p class="note" style="font-size:12.5px;margin:0 0 6px">Screenshot the Health app Summary, the Fitness app and Renpho, then pick them all at once.</p>
       <p class="note" style="font-size:12.5px;margin:0 0 10px">or enter manually</p>
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
       <details class="recipe" data-ui="comp"${S.ui.comp ? ' open' : ''}><summary>More from your Renpho scale</summary>
@@ -1461,6 +1461,33 @@ function shrinkImage(file, max) {
   return new Promise((res, rej) => { const url = URL.createObjectURL(file), img = new Image();
     img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85).split(',')[1]); };
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not open that photo')); }; img.src = url; });
+}
+async function readShots(files) {
+  const cfg = aiCfg(); files = Array.from(files || []).slice(0, 4); if (!files.length) return;
+  if (!cfg.key) { toast('Add your API key in the Coach tab first.'); return; }
+  S.ui.labelBusy = 'shots'; render();
+  try {
+    const imgs = []; for (const f of files) imgs.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: await shrinkImage(f, 1100) } });
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: cfg.model || AI_MODELS[0][0], max_tokens: 400, messages: [{ role: 'user', content: imgs.concat({ type: 'text', text: 'These are iPhone screenshots from Apple Health, the Fitness app and/or a smart scale app (e.g. Renpho). Read the most recent values and reply with JSON only, no other text, null for anything not shown: {"weightKg","bodyFat" (percent),"ffmKg" (lean body mass kg),"muscleKg","visceral","subcutPct","skeletalPct","waterPct","proteinPct","boneKg","bmrScale","metaAge","sleepH" (hours asleep last night, decimal),"rhr" (resting heart rate bpm),"hrv" (ms),"steps","activeKcal" (Move or active energy, kcal; convert kJ by dividing by 4.184),"exerciseMin","ringsDay" ("today" or "yesterday", which day the steps/Move/exercise are for)}. Numbers only.' }) }] }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
+    const txt = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    const a = {}, b = {}, ok = (v, lo, hi) => { const x = +v; return v != null && isFinite(x) && x >= lo && x <= hi ? x : null; };
+    let x;
+    if ((x = ok(o.weightKg, 30, 300)) != null) a.weightKg = +x.toFixed(2);
+    if ((x = ok(o.bodyFat, 3, 60)) != null) a.bodyFat = +x.toFixed(1);
+    if ((x = ok(o.sleepH, 0.5, 16)) != null) a.sleepH = +x.toFixed(2);
+    if ((x = ok(o.rhr, 30, 120)) != null) a.rhr = Math.round(x);
+    if ((x = ok(o.hrv, 5, 300)) != null) a.hrv = Math.round(x);
+    COMP.forEach(c => { const y = ok(o[c[0]], c[3], c[4]); if (y != null) a[c[0]] = +y.toFixed(c[5]); });
+    if ((x = ok(o.steps, 0, 100000)) != null) b.steps = Math.round(x);
+    if ((x = ok(o.activeKcal, 0, 10000)) != null) b.activeKcal = Math.round(x);
+    if ((x = ok(o.exerciseMin, 0, 1440)) != null) b.exerciseMin = Math.round(x);
+    const today = todayStr(), rd = o.ringsDay === 'yesterday' ? addDays(today, -1) : today, n = Object.keys(a).length + Object.keys(b).length;
+    if (Object.keys(a).length) saveDay(today, a, true); if (Object.keys(b).length) saveDay(rd, b, true);
+    toast(n ? 'Saved ' + n + ' readings from your screenshots.' : 'Could not read any numbers. Try clearer screenshots.');
+  } catch (e) { toast('Could not read the screenshots: ' + String(e.message || e).slice(0, 80)); }
+  S.ui.labelBusy = false; render();
 }
 async function readLabel(file, mode) {
   const cfg = aiCfg(); if (!file) return;
@@ -2698,6 +2725,7 @@ const actions = {
   'onboard-done': () => { S.ui.onboard = false; go('today'); },
   'food-again': el => { if (guard()) return; const f = recentFoods()[+el.dataset.k]; if (f) addFood(f.n, f.k, f.p); },
   'bc-scan': () => { if (guard()) return; S.ui.addfood = true; scanBarcode(); },
+  'shots-pick': () => { if (guard()) return; const inp = document.getElementById('shots-file'); inp.value = ''; inp.click(); },
   'renpho-photo': () => { if (guard()) return; const inp = document.getElementById('renpho-file'); inp.value = ''; inp.click(); },
   'meal-photo': () => { if (guard()) return; const inp = document.getElementById('meal-file'); inp.value = ''; inp.click(); },
   'label-photo': () => { if (guard()) return; const inp = document.getElementById('label-file'); inp.value = ''; inp.click(); },
@@ -2750,7 +2778,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.chart')) document.querySelectorAll('.tip').forEach(t => { t.style.display = 'none'; });
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-action]'); if (f) { e.preventDefault(); actions[f.dataset.action](f); } });
-document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.id === 'label-file') { readLabel(el.files && el.files[0]); return; } if (el.id === 'meal-file') { readLabel(el.files && el.files[0], 'meal'); return; } if (el.id === 'renpho-file') { readLabel(el.files && el.files[0], 'renpho'); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
+document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.id === 'label-file') { readLabel(el.files && el.files[0]); return; } if (el.id === 'meal-file') { readLabel(el.files && el.files[0], 'meal'); return; } if (el.id === 'renpho-file') { readLabel(el.files && el.files[0], 'renpho'); return; } if (el.id === 'shots-file') { readShots(el.files); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.draft) S.draft[el.id] = el.value; if (el.id === 'fx-q') { clearTimeout(fxT); fxT = setTimeout(() => { S.ui.fxPick = null; render(); }, 250); } });
 let fxT = 0;
 document.addEventListener('toggle', e => { const el = e.target; if (el && el.dataset && el.dataset.ui) S.ui[el.dataset.ui] = el.open; if (el && el.dataset && el.dataset.fold) { const u = uiPref(); u['open_' + el.dataset.fold] = el.open; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (er) { /* blocked */ } } }, true);
