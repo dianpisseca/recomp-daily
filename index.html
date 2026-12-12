@@ -1053,7 +1053,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14e';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14f';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1068,7 +1068,7 @@ const clean = o => JSON.parse(JSON.stringify(o));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateLabel = (s, o) => parseYmd(s).toLocaleDateString('en-AU', o);
 const val = (id, v) => (S.draft[id] != null ? S.draft[id] : (v == null ? '' : v));
-const normState = s => ({ lastDaily: +(s && s.lastDaily) || 0, menu: (s && s.menu && typeof s.menu.week === 'string') ? s.menu : null, myMeals: (s && Array.isArray(s.myMeals) ? s.myMeals : []).filter(m => m && m.id && m.name && ['b', 'l', 'd', 's'].includes(m.slot) && Array.isArray(m.items) && m.items.every(it => FOOD[it[0]] && it[1] > 0)), grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {}, doneAt: s.grocery.doneAt || null } : null, hist: (s && s.hist) || {}, prs: (s && s.prs) || {}, importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
+const normState = s => ({ ringsFor: s && ['y', 't', 'auto'].includes(s.ringsFor) ? s.ringsFor : 'y', lastDaily: +(s && s.lastDaily) || 0, menu: (s && s.menu && typeof s.menu.week === 'string') ? s.menu : null, myMeals: (s && Array.isArray(s.myMeals) ? s.myMeals : []).filter(m => m && m.id && m.name && ['b', 'l', 'd', 's'].includes(m.slot) && Array.isArray(m.items) && m.items.every(it => FOOD[it[0]] && it[1] > 0)), grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {}, doneAt: s.grocery.doneAt || null } : null, hist: (s && s.hist) || {}, prs: (s && s.prs) || {}, importSkip: +(s && s.importSkip) || 0, grocery: (s && s.grocery && typeof s.grocery.week === 'string') ? { week: s.grocery.week, got: s.grocery.got || {} } : null, pointer: +(s && s.pointer) || 0, lifts: (s && s.lifts) || {}, lastImport: (s && s.lastImport) || null, lastBackup: +(s && s.lastBackup) || 0, backupSkip: +(s && s.backupSkip) || 0, updatedAt: (s && s.updatedAt) || 0 });
 const normProfile = p => (p && p.heightCm > 0 && p.weightKg > 0 ? Object.assign({ trainDays: [1, 2, 4, 5], goal: 'loss', lifestyle: 'desk', equipment: 'gym', level: 'beginner', diet: 'any', energyUnit: 'kcal', kcalAdjust: 0, pace: 'steady', goalWeightKg: null, avoid: [], shopDay: 6, people: 1, extraSets: 0, fitness: 'some', carbs: 'moderate', cuisine: 'any', window: 'none', cardio: ['walk'], foodSwap: {}, name: '' }, p, { trainDays: Array.isArray(p.trainDays) ? p.trainDays : [1, 2, 4, 5], avoid: Array.isArray(p.avoid) ? p.avoid.filter(k => AVOID[k]) : [], limits: Array.isArray(p.limits) ? p.limits.filter(k => LIMITS[k]) : [], cardio: (Array.isArray(p.cardio) ? p.cardio : [p.cardio || 'walk']).filter(k => ['walk', 'swim', 'cycle', 'run'].includes(k)), shopDay: Number.isInteger(p.shopDay) && p.shopDay >= 0 && p.shopDay <= 6 ? p.shopDay : 6, people: [1, 2, 3, 4].includes(p.people) ? p.people : 1 }) : null);
 
 function buildExample(today) {
@@ -1893,13 +1893,14 @@ function importCard() {
   return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Health import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
     <p class="legend">Every day: one tap with a Shortcut</p>
     <p class="note">Run your “Recomp Daily” Shortcut, then tap Paste. It brings in today’s weight, body fat and lean mass (from Renpho), sleep, resting heart rate and HRV, and the day’s steps, Move and exercise.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
+    <div class="fset" style="margin-top:8px"><span class="legend" id="lg-rf">Steps, Move and exercise from the Shortcut count for</span><div class="seg" role="radiogroup" aria-labelledby="lg-rf">${[['y', 'Yesterday (morning run)'], ['t', 'Today (evening run)'], ['auto', 'By time of day']].map(o => radio('ringsfor', o[0], o[1], S.state.ringsFor || 'y')).join('')}</div></div>
     <div class="actions"><button class="btn primary" data-action="daily-paste">Paste from Shortcut</button></div>
     <details class="recipe" style="margin-top:8px"><summary>Set up the Shortcut once (5 minutes)</summary><ol class="steps">
       <li>Open the Shortcuts app, tap +, name it Recomp Daily.</li>
-      <li>For each number you want, add <b>Find Health Samples</b> (Type: Steps, Active Energy, Exercise Minutes, Sleep, Resting Heart Rate, Heart Rate Variability, Weight, Body Fat Percentage or Lean Body Mass; Start Date: is today, or in the last 1 day for sleep), then <b>Calculate Statistics</b> (Sum for steps, energy, exercise and sleep; Average for the rest).</li>
+      <li>For each number you want, add <b>Find Health Samples</b> (Type: Steps, Active Energy, Exercise Minutes, Sleep, Resting Heart Rate, Heart Rate Variability, Weight, Body Fat Percentage or Lean Body Mass; Start Date: is in the last 1 day), then <b>Calculate Statistics</b> (Sum for steps, energy, exercise and sleep; Average for the rest).</li>
       <li>Add a <b>Text</b> action and type: RD1|steps=… |move=… |ex=… |sleep=… |rhr=… |hrv=… |weight=… |bf=… |lean=… placing each Statistics result after its = sign. Sleep in hours; leave out any you don’t track.</li>
       <li>Add <b>Copy to Clipboard</b>. Optional: an Automation to run it every morning or evening.</li></ol>
-      <p class="note">Steps, Move and exercise go on today if you paste after midday, otherwise on yesterday.</p></details>
+      <p class="note">Run it each morning after you weigh in: weight, body fat, sleep, heart rate and HRV go on today; steps, Move and exercise (the last 24 hours) go on yesterday. Change that above if you run it in the evening.</p></details>
     <p class="legend" style="margin-top:14px">Catch-up: the full Health export</p>
     <p class="note">Also brings in Apple Watch workouts (strength, swim, run, ride and others), shown on that day. Brings in up to two years of steps, Move, exercise minutes, sleep, resting heart rate and weight from an Apple Health export. The file is read on this phone and never uploaded. Only the daily totals are saved.</p>
     <ol class="steps"><li>In the Health app, tap your picture at the top right.</li><li>Tap Export All Health Data, then Export. A long history takes a few minutes.</li><li>Choose Save to Files.</li><li>Come back here, tap Import and pick export.zip.</li></ol>
@@ -2654,11 +2655,11 @@ const actions = {
     if (guard()) return; let txt = '';
     try { txt = await navigator.clipboard.readText(); } catch (e) { txt = window.prompt('Paste the Shortcut text here') || ''; }
     const got = parseDaily(txt); if (!got) { toast('No Shortcut data on the clipboard. Run the Shortcut first.'); return; }
-    const today = todayStr(), late = new Date().getHours() >= 12, ringDate = got.date || (late ? today : addDays(today, -1));
+    const today = todayStr(), rf = S.state.ringsFor || 'y', late = new Date().getHours() >= 12, ringDate = got.date || (rf === 't' ? today : rf === 'auto' ? (late ? today : addDays(today, -1)) : addDays(today, -1));
     if (Object.keys(got.morning).length) saveDay(today, got.morning, true);
     if (Object.keys(got.rings).length) saveDay(ringDate, got.rings, true);
     S.state = Object.assign({}, S.state, { lastDaily: Date.now() }); persistState(); render();
-    toast('Pasted: ' + Object.keys(got.morning).concat(Object.keys(got.rings)).map(k => DAILY_NAME[k]).join(', ') + '.'); },
+    toast('Saved ' + (Object.keys(got.morning).length ? Object.keys(got.morning).map(k => DAILY_NAME[k]).join(', ') + ' to today' : '') + (Object.keys(got.rings).length ? (Object.keys(got.morning).length ? '; ' : '') + Object.keys(got.rings).map(k => DAILY_NAME[k]).join(', ') + ' to ' + (ringDate === today ? 'today' : dateLabel(ringDate, { weekday: 'long' })) : '') + '.'); },
   'go-import': () => { if (guard()) return; go('profile'); const el = document.getElementById('health-import'); if (el) el.scrollIntoView({ block: 'start' }); },
   'health-pick': () => { if (guard()) return; const inp = document.getElementById('health-file'); inp.value = ''; inp.click(); },
   'health-stop': () => { S.imp.stopped = true; if (impReader) impReader.cancel().catch(() => {}); },
@@ -2749,7 +2750,8 @@ const actions = {
   reload: reloadApp
 };
 const changes = {
-  radio: el => { S.draft[el.name] = el.value; if (el.name === 'menuday') { S.ui.menuDay = +el.value; render(); return; }
+  radio: el => { S.draft[el.name] = el.value; if (el.name === 'ringsfor') { S.state = Object.assign({}, S.state, { ringsFor: el.value }); persistState(); return; }
+  if (el.name === 'menuday') { S.ui.menuDay = +el.value; render(); return; }
   if (el.name === 'prepn' || el.name === 'prepw') { if (guard()) return; S.profile = Object.assign({}, S.profile, el.name === 'prepn' ? { prepN: +el.value } : { prepWhich: el.value }, { updatedAt: Date.now() }); persistProfile(); render(); const c = document.getElementById('prep'); if (c) c.scrollIntoView({ block: 'start' }); return; }
   if (el.name === 'ringday' || el.name === 'cmp' || el.name === 'grocweek' || el.name === 'liftk') render(); },
   journal: el => { if (guard()) return; const today = todayStr(), d = S.days[today] || {}, j = Object.assign({}, d.journal); j[el.dataset.k] = el.checked; saveDay(today, { journal: j }, true); },
