@@ -1063,7 +1063,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14v';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14w';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1750,21 +1750,21 @@ function streakCard(p, days, today) {
   if (isExample()) return '';
   const t = targetsOf(p, days, today), prog = programOf(p), pls = {};
   const hit = date => { const d = days[date] || {}, pl = pls[date] || (pls[date] = plansFor([date])[0]), tgt = pl ? pl.meals.reduce((a, m) => a + m.p, 0) : 0, ep = pl ? pl.meals.filter(m => d.eaten && d.eaten[m.slot]).reduce((a, m) => a + m.p, 0) + (d.extra || []).reduce((a, x) => a + (x.p || 0), 0) : 0, train = prog.length && p.trainDays.includes(parseYmd(date).getDay()) && !d.restToday;
-    return { steps: d.steps >= t.stepGoal, protein: tgt > 0 && ep >= tgt * 0.9, train: train ? sessN(d) > 0 : null }; };
+    return { steps: d.steps >= t.stepGoal, protein: tgt > 0 && ep >= tgt * 0.9, train: train ? sessN(d) > 0 : sessN(d) > 0 ? true : null }; };
   const run = k => { let n = 0; for (let i = 1; i < 60; i++) { const h = hit(addDays(today, -i)); if (h[k] === null) continue; if (!h[k]) break; n++; } return n + (hit(today)[k] ? 1 : 0); };
-  let got = 0, can = 0; for (let i = 1; i <= 7; i++) { const h = hit(addDays(today, -i)); ['steps', 'protein'].forEach(k => { if (h[k] !== null) { can++; if (h[k]) got++; } }); }
+  let got = 0, can = 0; for (let i = 1; i <= 7; i++) { const h = hit(addDays(today, -i)); ['steps', 'protein', 'train'].forEach(k => { if (h[k] !== null) { can++; if (h[k]) got++; } }); }
   const pc = can ? got / can : 0, grade = pc >= 0.85 ? 'A' : pc >= 0.7 ? 'B' : pc >= 0.5 ? 'C' : 'D';
   return `<section class="card" id="streaks"><div class="card-head"><h2>Streaks</h2><button class="chipbtn" data-action="grade-help" aria-expanded="${S.ui.gradeHelp ? 'true' : 'false'}">${chip(pc >= 0.7 ? 'good' : pc >= 0.5 ? '' : 'warn', 'Week grade ' + grade + ' ⓘ')}</button></div>
     ${S.ui.gradeHelp ? `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="gh-t"><div class="modal-box">
       <h2 id="gh-t">Your week grade: ${grade}</h2>
-      <p>Every day, the app checks 2 things:</p>
-      <ul><li><b>Steps:</b> you reached your step goal</li><li><b>Protein:</b> you ticked enough meals in Eat to reach your protein</li></ul>
+      <p>Every day, the app checks 3 things:</p>
+      <ul><li><b>Steps:</b> you reached your step goal</li><li><b>Protein:</b> you ticked enough meals in Eat to reach your protein</li><li><b>Workout:</b> on training days, you finished your session in the app. Extra sessions on other days count as a bonus.</li></ul>
       <p>Your grade is how many of these you hit over the last 7 days.</p>
       <p class="grades"><b>A</b> 85%+ &nbsp; <b>B</b> 70%+ &nbsp; <b>C</b> 50%+ &nbsp; <b>D</b> under 50%</p>
       <p>This week: <b>${got} of ${can}</b> (${Math.round(pc * 100)}%).</p>
-      <p class="note">Tip: tick your meals in Eat so the app counts what you actually ate.</p>
+      <p class="note">Tip: tick your meals and finish your workouts in the app so it counts what you actually did.</p>
       <button class="btn primary" data-action="grade-help">Got it</button></div></div>` : ''}
-    <div class="tiles"><div class="tile"><div class="k">Protein</div><div class="v">${run('protein')}<small> days</small></div></div><div class="tile"><div class="k">Steps</div><div class="v">${run('steps')}<small> days</small></div></div></div>
+    <div class="tiles"><div class="tile"><div class="k">Protein</div><div class="v">${run('protein')}<small> days</small></div></div><div class="tile"><div class="k">Steps</div><div class="v">${run('steps')}<small> days</small></div></div><div class="tile"><div class="k">Sessions</div><div class="v">${run('train')}<small> in a row</small></div></div></div>
     <p class="note" style="margin-top:8px">Last 7 days: ${got} of ${can} targets hit (${Math.round(pc * 100)}%).</p></section>`;
 }
 function viewProgress() {
@@ -1799,8 +1799,9 @@ function viewProgress() {
   return `<header class="slab small">${slabTop(`<span>${p.goal === 'loss' ? 'Fat-loss phase' : p.goal === 'muscle' ? 'Muscle-building phase' : 'Recomp phase'}</span>`)}<h1 class="call">Progress</h1>
     <p class="slab-sub">${isExample() ? 'Example numbers. Yours start with your first check-in.' : 'Trend over single days. One weigh-in means little, seven mean a lot.'}</p></header>
   <div class="stack">${streakCard(p, days, today)}${isExample() ? '' : compCard(days, today)}${monthlyReport(p, days, today)}${isExample() ? '' : liftCard(p)}${isExample() ? '' : prCard(p)}
-    <div class="tiles">
+    <div class="tiles two">
       <div class="tile"><div class="k">Weight, 7-day average</div><div class="v">${w7.length ? mean(w7).toFixed(1) : '–'}<small>kg</small></div><div class="s">${tr.delta != null ? (tr.delta <= 0 ? '−' : '+') + Math.abs(tr.delta).toFixed(1) + ' kg on last week' : w7.length + (w7.length === 1 ? ' weigh-in' : ' weigh-ins') + ' this week'}</div></div>
+      <div class="tile"><div class="k">Sessions this week</div><div class="v">${(() => { const mon = addDays(today, -((parseYmd(today).getDay() + 6) % 7)); return sessionsOver(days, mon, today); })()}<small>of ${p.trainDays.length}</small></div><div class="s">extra sessions count too</div></div>
       <div class="tile"><div class="k">Steps, 7-day average</div><div class="v">${st7.length ? nf.format(rnd(mean(st7), 10)) : '–'}</div><div class="s">goal ${nf.format(t.stepGoal)}</div></div>
       <div class="tile"><div class="k">Sleep, 7-night average</div><div class="v">${sl7.length ? fmtDur(mean(sl7)) : '–'}</div><div class="s">aim for 7 h or more</div></div>
     </div>
