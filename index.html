@@ -1051,7 +1051,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.13e';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1310,6 +1310,8 @@ function importNudge() {
   return `<section class="card"><div class="card-head"><h2>Health import</h2>${chip('warn', li ? 'Due' : 'Not yet')}</div><p class="note">${li ? 'Your last Apple Health import was ' + Math.round((now - li.at) / day) + ' days ago.' : 'Bring in your Apple Watch and Renpho history from Apple Health.'} It fills steps, Move, sleep, heart rate, weight and body fat.</p>
     <div class="actions"><button class="btn primary" data-action="go-import">Import now</button><button class="btn quiet" data-action="import-later">Later</button></div></section>`;
 }
+const COMP = [['muscleKg', 'Muscle mass', 'kg', 10, 150, 1], ['visceral', 'Visceral fat', '', 1, 60, 0], ['subcutPct', 'Subcutaneous fat', '%', 3, 60, 1], ['skeletalPct', 'Skeletal muscle', '%', 10, 70, 1],
+  ['waterPct', 'Body water', '%', 20, 80, 1], ['proteinPct', 'Protein', '%', 5, 30, 1], ['boneKg', 'Bone mass', 'kg', 0.5, 10, 2], ['ffmKg', 'Fat-free mass', 'kg', 20, 150, 1], ['bmrScale', 'BMR (scale)', 'kcal', 800, 4000, 0], ['metaAge', 'Metabolic age', '', 10, 100, 0]];
 function checkinCard(today, d, days) {
   const ringDay = S.draft.ringday || 'y', rd = ringDay === 't' ? d : (days[addDays(today, -1)] || {});
   const logged = d.sleepH > 0 || d.rhr > 0;
@@ -1323,6 +1325,9 @@ function checkinCard(today, d, days) {
       <div class="actions" style="margin:0 0 6px"><button type="button" class="btn primary" data-action="daily-paste">Import from Apple Health</button><button type="button" class="btn quiet sm" data-action="go-import">Set up</button></div>
       <p class="note" style="font-size:12.5px;margin:0 0 10px">or enter manually</p>
       <div class="grid2">${field('ci-weight', 'Weight', d.weightKg || '', 'kg', '86.0')}${field('ci-bf', 'Body fat, from your scale', d.bodyFat || '', '%', 'optional')}${field('ci-rhr', 'Resting heart rate', d.rhr || '', 'bpm', '58', 'numeric')}${field('ci-hrv', 'HRV, from the Health app', d.hrv || '', 'ms', 'optional', 'numeric')}${field('ci-sleep-h', 'Sleep, hours', mins != null ? Math.floor(mins / 60) : '', 'h', '7', 'numeric')}${field('ci-sleep-m', 'Sleep, minutes', mins != null ? mins % 60 : '', 'min', '20', 'numeric')}</div>
+      <details class="recipe" data-ui="comp"${S.ui.comp ? ' open' : ''}><summary>More from your Renpho scale</summary>
+        <div class="actions" style="margin:8px 0"><button type="button" class="btn" data-action="renpho-photo">${S.ui.labelBusy === 'renpho' ? 'Reading…' : 'Read a Renpho screenshot'}</button></div><input type="file" id="renpho-file" accept="image/*" hidden>
+        <div class="grid2">${COMP.map(c => field('ci-' + c[0], c[1], d[c[0]] != null ? d[c[0]] : '', c[2], 'optional', 'decimal')).join('')}</div></details>
       <div class="ringday"><span class="legend" id="lg-ring">Rings from the Fitness app for</span><div class="seg" role="radiogroup" aria-labelledby="lg-ring">${radio('ringday', 'y', 'Yesterday', ringDay)}${radio('ringday', 't', 'Today', ringDay)}</div></div>
       <div class="grid2">${field('ci-steps', 'Steps', rd.steps || '', '', '8500', 'numeric')}${field('ci-active', 'Move', act, unit(), unit() === 'kJ' ? '2300' : '550', 'numeric')}${field('ci-ex', 'Exercise', rd.exerciseMin || '', 'min', '45', 'numeric')}</div>
       <div class="actions">${S.aiImages ? `<button type="button" class="btn" data-action="scan"${S.scan.busy ? ' disabled' : ''}>${S.scan.busy ? 'Reading…' : 'Fill from screenshots'}</button>` : ''}<button class="btn primary" type="submit">Save check-in</button></div>
@@ -1458,13 +1463,17 @@ function shrinkImage(file, max) {
 async function readLabel(file, mode) {
   const cfg = aiCfg(); if (!file) return;
   if (!cfg.key) { toast('Add your API key in the Coach tab first.'); return; }
-  S.ui.labelBusy = mode === 'meal' ? 'meal' : true; S.ui.addfood = true; render();
+  S.ui.labelBusy = mode === 'meal' ? 'meal' : mode === 'renpho' ? 'renpho' : true; if (mode !== 'renpho') S.ui.addfood = true; render();
   try {
     const data = await shrinkImage(file, 1280);
     const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': cfg.key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: cfg.model || AI_MODELS[0][0], max_tokens: 300, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: mode === 'meal' ? 'This is a photo of a meal or food someone is about to eat. Identify it and estimate the portion in the photo. Reply with JSON only, no other text: {"name": short dish name, "grams": estimated total weight in grams, "kcal_total": estimated calories for the whole portion, "protein_total": estimated protein grams}. Use typical Australian portion and recipe values; if unsure, estimate the middle of the likely range.' : 'This is a photo of a food product: a nutrition information panel, a barcode, or the pack. Reply with JSON only, no other text: {"name": product name with brand if visible, "kcal_per_100g": number or null, "protein_per_100g": number or null, "serving_g": number or null, "barcode": digits under the barcode or null}. Australian panels give energy in kJ: convert to kcal by dividing by 4.184. Use the per 100 g (or 100 mL) column.' }] }] }) });
+      body: JSON.stringify({ model: cfg.model || AI_MODELS[0][0], max_tokens: 300, messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }, { type: 'text', text: mode === 'renpho' ? 'This is a screenshot from a smart body-composition scale app (e.g. Renpho). Reply with JSON only, no other text, using null for anything not shown: {"weightKg", "bodyFat" (percent), "muscleKg", "visceral", "subcutPct", "skeletalPct", "waterPct", "proteinPct", "boneKg", "ffmKg" (fat-free mass), "bmrScale" (kcal), "metaAge"}. Numbers only.' : mode === 'meal' ? 'This is a photo of a meal or food someone is about to eat. Identify it and estimate the portion in the photo. Reply with JSON only, no other text: {"name": short dish name, "grams": estimated total weight in grams, "kcal_total": estimated calories for the whole portion, "protein_total": estimated protein grams}. Use typical Australian portion and recipe values; if unsure, estimate the middle of the likely range.' : 'This is a photo of a food product: a nutrition information panel, a barcode, or the pack. Reply with JSON only, no other text: {"name": product name with brand if visible, "kcal_per_100g": number or null, "protein_per_100g": number or null, "serving_g": number or null, "barcode": digits under the barcode or null}. Australian panels give energy in kJ: convert to kcal by dividing by 4.184. Use the per 100 g (or 100 mL) column.' }] }] }) });
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + r.status);
     const txt = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    if (mode === 'renpho') { const patch = {}; if (o.weightKg >= 30 && o.weightKg <= 300) patch.weightKg = +(+o.weightKg).toFixed(2); if (o.bodyFat >= 3 && o.bodyFat <= 60) patch.bodyFat = +(+o.bodyFat).toFixed(1);
+      COMP.forEach(c => { const x = +o[c[0]]; if (isFinite(x) && x >= c[3] && x <= c[4]) patch[c[0]] = +x.toFixed(c[5]); });
+      if (Object.keys(patch).length) { saveDay(todayStr(), patch, true); toast('Saved from your scale: ' + Object.keys(patch).length + ' readings.'); } else toast('Could not read the scale numbers. Try a clearer screenshot.');
+      S.ui.labelBusy = false; render(); return; }
     if (mode === 'meal' && o.kcal_total > 0 && o.grams > 0) { S.ui.fxPick = { n: String(o.name || 'Meal').slice(0, 50), k: o.kcal_total / o.grams * 100, p: (+o.protein_total || 0) / o.grams * 100, g: Math.round(o.grams), src: 'meal' }; S.draft['fx-g'] = String(S.ui.fxPick.g); }
     else if (o.kcal_per_100g > 0 && o.kcal_per_100g < 950) { S.ui.fxPick = { n: String(o.name || 'Product').slice(0, 50), k: +o.kcal_per_100g, p: +o.protein_per_100g || 0, g: Math.round(+o.serving_g) || 100, src: 'label' }; S.draft['fx-g'] = String(S.ui.fxPick.g); }
     else if (o.barcode && String(o.barcode).replace(/\D/g, '').length >= 8) { S.ui.labelBusy = false; await useBarcode(o.barcode); return; }
@@ -1652,6 +1661,13 @@ function liftCard(p) {
     <div class="seg pick" role="radiogroup" aria-label="Exercise">${keys.map(k => radio('liftk', k, esc(limitName(k.split(':')[0], p) || EX[k.split(':')[0]][p.equipment] || EX[k.split(':')[0]].gym), sel)).join('')}</div>
     <p class="note">${esc(nm)}: estimated best for one rep, from your top set each session.</p><div class="chart" data-ch="ch-lift" tabindex="0">${svg}<div class="tip"></div></div></section>`;
 }
+function compCard(days, today) {
+  const rows = [['weightKg', 'Weight', 'kg', 2, -1], ['bodyFat', 'Body fat', '%', 1, -1]].concat(COMP.map(c => [c[0], c[1], c[2], c[5], { muscleKg: 1, skeletalPct: 1, waterPct: 1, proteinPct: 1, ffmKg: 1, boneKg: 0, bmrScale: 0, metaAge: -1, visceral: -1, subcutPct: -1 }[c[0]]]));
+  const out = rows.map(r => { const now = latestOn(days, today, r[0], 14); if (!now) return ''; const then = latestOn(days, addDays(today, -28), r[0], 21), ch = then ? now.v - then.v : null, good = ch == null || !r[4] || Math.abs(ch) < 0.05 ? '' : (ch * r[4] > 0 ? 'good' : 'warn');
+    return `<tr><td>${r[1]}</td><td>${(+now.v).toFixed(r[3])}${r[2] ? ' ' + r[2] : ''}${ch != null && Math.abs(ch) >= 0.05 ? ` <span class="note" style="color:var(--${good || 'ink-3'})">${ch > 0 ? '+' : '−'}${Math.abs(ch).toFixed(r[3])}</span>` : ''}</td></tr>`; }).filter(Boolean);
+  if (out.length < 3) return '';
+  return `<section class="card"><div class="card-head"><h2>Body composition</h2><span class="meta">vs 4 weeks ago</span></div><table class="kv"><tbody>${out.join('')}</tbody></table><p class="note" style="margin-top:8px">From your Renpho readings. Smart scales swing day to day, so trust the 4-week change more than any single number.</p></section>`;
+}
 function monthlyReport(p, days, today) {
   if (isExample()) return '';
   const rec = [], strain = [], slp = [], need = []; let n = 0;
@@ -1699,7 +1715,7 @@ function viewProgress() {
   const tick = (v, hi) => (v === 0 ? '0' : hi >= 10000 ? (v / 1000) + 'K' : nf.format(v));
   return `<header class="slab small">${slabTop(`<span>${p.goal === 'loss' ? 'Fat-loss phase' : p.goal === 'muscle' ? 'Muscle-building phase' : 'Recomp phase'}</span>`)}<h1 class="call">Progress</h1>
     <p class="slab-sub">${isExample() ? 'Example numbers. Yours start with your first check-in.' : 'Trend over single days. One weigh-in means little, seven mean a lot.'}</p></header>
-  <div class="stack">${monthlyReport(p, days, today)}${isExample() ? '' : liftCard(p)}
+  <div class="stack">${isExample() ? '' : compCard(days, today)}${monthlyReport(p, days, today)}${isExample() ? '' : liftCard(p)}
     <div class="tiles two">
       <div class="tile"><div class="k">Weight, 7-day average</div><div class="v">${w7.length ? mean(w7).toFixed(1) : '–'}<small>kg</small></div><div class="s">${tr.delta != null ? (tr.delta <= 0 ? '−' : '+') + Math.abs(tr.delta).toFixed(1) + ' kg on last week' : w7.length + (w7.length === 1 ? ' weigh-in' : ' weigh-ins') + ' this week'}</div></div>
       <div class="tile"><div class="k">Sessions this week</div><div class="v">${done}<small>of ${planned}</small></div><div class="s">${PROGRAM_NAME[clamp(p.trainDays.length, 2, 6)].toLowerCase()}</div></div>
@@ -1823,7 +1839,7 @@ function backupCard() {
     <div class="actions"><button class="btn primary" data-action="backup">Download backup</button><button class="btn quiet" data-action="backup-skip">Later</button></div></section>`;
 }
 
-const DAILY_NAME = { weightKg: 'weight', bodyFat: 'body fat', sleepH: 'sleep', rhr: 'resting HR', hrv: 'HRV', steps: 'steps', activeKcal: 'Move', exerciseMin: 'exercise' };
+const DAILY_NAME = { ffmKg: 'fat-free mass', muscleKg: 'muscle mass', visceral: 'visceral fat', weightKg: 'weight', bodyFat: 'body fat', sleepH: 'sleep', rhr: 'resting HR', hrv: 'HRV', steps: 'steps', activeKcal: 'Move', exerciseMin: 'exercise' };
 function parseDaily(txt) {        // RD1|steps=8123|move=512|ex=42|sleep=7.4|rhr=55|hrv=61|weight=89.6|bf=24.1  (also accepts ; , or new lines)
   if (!txt || !/RD1/i.test(txt)) return null;
   const out = { morning: {}, rings: {}, date: null }, num = v => { const x = parseFloat(String(v).replace(',', '.').replace(/[^0-9.\-]/g, '')); return isFinite(x) ? x : null; };
@@ -1834,6 +1850,9 @@ function parseDaily(txt) {        // RD1|steps=8123|move=512|ex=42|sleep=7.4|rhr
     else if (k === 'bf') { const pc = v <= 1 ? v * 100 : v; if (pc >= 3 && pc <= 60) out.morning.bodyFat = +pc.toFixed(1); }
     else if (k === 'sleep') { const h = v > 24 ? v / 60 : v; if (h > 0 && h <= 16) out.morning.sleepH = +h.toFixed(2); }
     else if (k === 'rhr' && v >= 30 && v <= 120) out.morning.rhr = Math.round(v);
+    else if (k === 'lean' && v >= 20 && v <= 150) out.morning.ffmKg = +v.toFixed(1);
+    else if (k === 'muscle' && v >= 10 && v <= 150) out.morning.muscleKg = +v.toFixed(1);
+    else if (k === 'visceral' && v >= 1 && v <= 60) out.morning.visceral = Math.round(v);
     else if (k === 'hrv' && v >= 5 && v <= 300) out.morning.hrv = Math.round(v);
     else if (k === 'steps' && v >= 0 && v <= 100000) out.rings.steps = Math.round(v);
     else if (k === 'move' && v >= 0 && v <= 10000) out.rings.activeKcal = Math.round(v > 4000 ? v / KJ : v);
@@ -2182,7 +2201,7 @@ const COACH_TOOL = { name: 'apply_changes', description: 'Change the user\'s Rec
     kcalAdjust: { type: 'number', description: 'Change to the daily energy target in kcal, between -300 and 300. The app never goes below its safety floor.' } } } };
 function coachSystem() {
   const p = S.profile, today = todayStr(), t = targetsOf(p, S.days, today), tp = todayPlan(), L = [];
-  for (let k = 0; k < 14; k++) { const dd = addDays(today, -k), d = S.days[dd] || {}; if (Object.keys(d).length) L.push(dd + ': ' + ['weightKg', 'bodyFat', 'sleepH', 'rhr', 'steps', 'activeKcal'].filter(x => d[x] > 0).map(x => x + ' ' + d[x]).join(', ') + (doneList(d).length ? ', sessions ' + doneList(d).map(x => (typeof x === 'object' ? x.sid : x)).join('+') : '') + ((d.extra || []).length ? ', extra food ' + d.extra.map(x => x.n + ' ' + x.k + 'kcal').join('; ') : '')); }
+  for (let k = 0; k < 14; k++) { const dd = addDays(today, -k), d = S.days[dd] || {}; if (Object.keys(d).length) L.push(dd + ': ' + ['weightKg', 'bodyFat', 'muscleKg', 'visceral', 'sleepH', 'rhr', 'hrv', 'steps', 'activeKcal'].filter(x => d[x] > 0).map(x => x + ' ' + d[x]).join(', ') + (doneList(d).length ? ', sessions ' + doneList(d).map(x => (typeof x === 'object' ? x.sid : x)).join('+') : '') + ((d.extra || []).length ? ', extra food ' + d.extra.map(x => x.n + ' ' + x.k + 'kcal').join('; ') : '')); }
   return 'You are the coach inside Recomp Daily, a personal fat-loss and body-recomposition app. Be brief, warm and practical: 2 to 5 short sentences, plain text, no markdown headings. ' +
     'When the user states a preference or asks for a change, call apply_changes with only the fields that change, then confirm in one sentence what changed. Never set unsafe values: no goal weight under BMI 18.5, no energy target cuts beyond what the app allows. ' +
     'You give general fitness and nutrition guidance, not medical advice; for pain, injury, illness, pregnancy or eating-disorder concerns, suggest a doctor or dietitian and do not push a deficit. ' +
@@ -2275,8 +2294,10 @@ function saveCheckin() {
   const f = [['ci-weight', num('ci-weight', 30, 300), 'Weight'], ['ci-bf', num('ci-bf', 3, 60), 'Body fat'], ['ci-hrv', num('ci-hrv', 5, 300), 'HRV'], ['ci-sleep-h', num('ci-sleep-h', 0, 16), 'Sleep hours'], ['ci-sleep-m', num('ci-sleep-m', 0, 59), 'Sleep minutes'], ['ci-rhr', num('ci-rhr', 30, 130), 'Resting heart rate'], ['ci-steps', num('ci-steps', 0, 100000), 'Steps'], ['ci-active', num('ci-active', 0, kj ? 25000 : 6000), 'Move'], ['ci-ex', num('ci-ex', 0, 600), 'Exercise minutes']];
   const note = document.getElementById('ci-note'), bad = f.find(x => Number.isNaN(x[1]));
   if (bad) { S.scan.note = bad[2] + ' looks off. Check that number.'; note.textContent = S.scan.note; document.getElementById(bad[0]).focus(); return; }
+  COMP.forEach(c => f.push(['ci-' + c[0], num('ci-' + c[0], c[3], c[4]), c[1]]));
   const v = {}; f.forEach(x => { v[x[0]] = x[1]; });
   const a = {}, b = {};
+  COMP.forEach(c => { const x = v['ci-' + c[0]]; if (x != null && !Number.isNaN(x)) a[c[0]] = +x.toFixed(c[5]); });
   if (v['ci-weight'] != null) a.weightKg = +v['ci-weight'].toFixed(1);
   if (v['ci-bf'] != null) a.bodyFat = +v['ci-bf'].toFixed(1);
   if (v['ci-hrv'] != null) a.hrv = Math.round(v['ci-hrv']);
@@ -2675,6 +2696,7 @@ const actions = {
   'onboard-done': () => { S.ui.onboard = false; go('today'); },
   'food-again': el => { if (guard()) return; const f = recentFoods()[+el.dataset.k]; if (f) addFood(f.n, f.k, f.p); },
   'bc-scan': () => { if (guard()) return; S.ui.addfood = true; scanBarcode(); },
+  'renpho-photo': () => { if (guard()) return; const inp = document.getElementById('renpho-file'); inp.value = ''; inp.click(); },
   'meal-photo': () => { if (guard()) return; const inp = document.getElementById('meal-file'); inp.value = ''; inp.click(); },
   'label-photo': () => { if (guard()) return; const inp = document.getElementById('label-file'); inp.value = ''; inp.click(); },
   'bc-look': () => { const el = document.getElementById('fx-code'); useBarcode(el ? el.value : ''); },
@@ -2726,7 +2748,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('.chart')) document.querySelectorAll('.tip').forEach(t => { t.style.display = 'none'; });
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-action]'); if (f) { e.preventDefault(); actions[f.dataset.action](f); } });
-document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.id === 'label-file') { readLabel(el.files && el.files[0]); return; } if (el.id === 'meal-file') { readLabel(el.files && el.files[0], 'meal'); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
+document.addEventListener('change', e => { const el = e.target; if (el.id === 'scan-file') { onScanFiles(el.files); return; } if (el.id === 'health-file') { importHealth(el.files && el.files[0]); return; } if (el.id === 'backup-file') { readBackup(el.files && el.files[0]); return; } if (el.id === 'label-file') { readLabel(el.files && el.files[0]); return; } if (el.id === 'meal-file') { readLabel(el.files && el.files[0], 'meal'); return; } if (el.id === 'renpho-file') { readLabel(el.files && el.files[0], 'renpho'); return; } if (el.dataset && changes[el.dataset.change]) changes[el.dataset.change](el); });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.draft) S.draft[el.id] = el.value; if (el.id === 'fx-q') { clearTimeout(fxT); fxT = setTimeout(() => { S.ui.fxPick = null; render(); }, 250); } });
 let fxT = 0;
 document.addEventListener('toggle', e => { const el = e.target; if (el && el.dataset && el.dataset.ui) S.ui[el.dataset.ui] = el.open; if (el && el.dataset && el.dataset.fold) { const u = uiPref(); u['open_' + el.dataset.fold] = el.open; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (er) { /* blocked */ } } }, true);
