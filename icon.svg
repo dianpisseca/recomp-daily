@@ -1,13 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="m" x1="0" y1="0" x2="0" y2="1">
+    <linearGradient id="m" gradientUnits="userSpaceOnUse" x1="0" y1="150" x2="0" y2="370">
       <stop offset="0" stop-color="#E4FF7A"/>
       <stop offset="1" stop-color="#A9D332"/>
     </linearGradient>
+    <clipPath id="cap"><path d="M240 120 H380 V196 Q330 186 300 206 Q272 190 240 200 Z"/></clipPath>
   </defs>
   <rect width="512" height="512" fill="#0A0A0B"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#1E1F22" stroke-width="34"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#D7F75B" stroke-width="34" stroke-linecap="round" stroke-dasharray="895 1119" transform="rotate(-90 256 256)"/>
-  <path d="M146 350 L208 182 L256 266 L306 162 L366 350 L320 350 L301 268 L256 344 L211 274 L192 350 Z" fill="url(#m)" stroke="url(#m)" stroke-width="8" stroke-linejoin="round"/>
-  <path d="M306 162 L289 210 L299 203 L306 214 L313 203 L324 210 Z" fill="#FFFFFF"/><path d="M208 182 L196 214 L203 209 L208 217 L213 209 L220 214 Z" fill="#FFFFFF" opacity=".85"/>
+  <path d="M168 346 L206 222 L252 296 L302 168 L346 346" fill="none" stroke="url(#m)" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M252 296 L302 168 L346 346" fill="none" stroke="#FFFFFF" stroke-width="50" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#cap)"/>
 </svg>
