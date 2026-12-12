@@ -1269,7 +1269,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16s';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16t';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1500,10 +1500,11 @@ function viewToday() {
         <p style="margin-top:12px">${ses >= 8 ? 'Strong month. Keep the rhythm going.' : 'New month, fresh start. Small wins every day add up.'}</p><button class="btn primary" data-action="pop-x" data-k="recap" data-v="${mk}">Let’s go</button></div></div>`; }
     if (u.morning === today || (p.createdAt && ymd(new Date(p.createdAt)) === today)) return '';   // not on the day you set up
     const rc = rcT, need = sleepNeedOf(days, today, p), wk = WAKE[p.wake || '6.5'] || 6.5, bed = Math.round(((wk + 24 - need - 0.25) % 24) * 4) / 4, sc = sleepConsistency(days, today), eb = energyBank(rc, strainOf(d), p);
+    if (!rc && !(d.sleepH > 0)) return '';   // wait for the morning import, so the card never shows blanks
     const zone = rc ? { green: 'Green', yellow: 'Yellow', red: 'Red' }[rc.zone] + ' day.' : 'Good morning.';
     const plan2 = (tp.type === 'train' ? SESSIONS[tp.sid].name + ' session' : 'Rest day, ' + nf.format(t.stepGoal) + ' steps') + ', eat ' + fmtE(m.kcal) + ' ' + unit() + ', bed by ' + hm(bed);
     return `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mr-t"><div class="modal-box"><p class="legend">${esc(dateLabel(today, { weekday: 'long', day: 'numeric', month: 'short' }))}</p><h2 id="mr-t">${p.name ? 'Morning, ' + esc(p.name) : 'Good morning'}</h2>
-      <div class="tiles"><div class="tile"><div class="k">Recovery</div><div class="v">${rc ? rc.score + '%' : '—'}</div></div><div class="tile"><div class="k">Slept</div><div class="v">${d.sleepH > 0 ? fmtDur(d.sleepH) : '—'}</div></div><div class="tile"><div class="k">Energy</div><div class="v">${eb}%</div></div></div>
+      <div class="tiles">${rc ? `<div class="tile"><div class="k">Recovery</div><div class="v">${rc.score}%</div></div>` : ''}${d.sleepH > 0 ? `<div class="tile"><div class="k">Slept</div><div class="v">${fmtDur(d.sleepH)}</div></div>` : ''}${rc ? `<div class="tile"><div class="k">Energy</div><div class="v">${eb}%</div></div>` : ''}</div>
       <p style="margin-top:12px"><b>${zone}</b> ${esc(plan2)}.</p>${sc != null ? `<p class="note">Sleep consistency ${sc}%${sc < 70 ? ': try to keep bed and wake times steady.' : '.'}</p>` : ''}
       <button class="btn primary" data-action="pop-x" data-k="morning" data-v="${today}">Let’s go</button></div></div>`; })();
   const praise = S.ui.praisePop ? `<div class="modal praise" role="dialog" aria-modal="true" aria-label="Done for the day"><div class="modal-box"><button class="x" data-action="praise-x" aria-label="Close">×</button><div class="emo">${['🎉', '💪', '🔥', '✨', '🙌', '🌙'][new Date().getDate() % 6]}</div><p class="legend" style="color:var(--accent)">done for the day</p><p class="praise-t">${esc(S.ui.praisePop)}</p></div></div>` : '';
@@ -1521,6 +1522,7 @@ function viewToday() {
     <p class="verdict">${(() => { const rc = isExample() ? null : recoveryOf(days, today, p); if (!rc) return verdictText(rd, tp); return rc.zone === 'red' ? 'Red recovery. ' + (tp.type === 'train' ? 'Do one set fewer on everything, or swap for a 30-minute walk.' : 'Rest and walk.') + (ease ? ' Today’s food is raised by ' + fmtE(ease) + ' ' + unit() + ' to help you recover.' : '') : rc.zone === 'yellow' ? 'Yellow recovery. Train as planned, no personal-best attempts.' : 'Green recovery. A good day to push: add a rep or go for a personal best.'; })()}</p>
   </header>
   <div class="stack">
+    ${dailyNudge(today, d)}
     <div class="tiles">
       ${(() => { const xk = (d.extra || []).reduce((a, x) => a + (x.k || 0), 0), xp = (d.extra || []).reduce((a, x) => a + (x.p || 0), 0), lk = m.kcal - eK - xk, lp = m.p - eP - xp;
         return `<div class="tile"><div class="k">Energy left</div><div class="v">${fmtE(Math.abs(lk))}<small>${unit()}${lk < 0 ? ' over' : ''}</small></div><div class="s">of ${fmtE(m.kcal)}${ease ? ', eased for recovery' : ''}</div></div>
@@ -1537,6 +1539,12 @@ function viewToday() {
     ${backupCard()}
     <p class="fine">General fitness guidance, not medical advice. If you have a health condition or take medication, check with your GP before changing how you eat or train.</p>
   </div>`;
+}
+function dailyNudge(today, d) {      // mid-morning and nothing in yet: a quiet prompt, not a pop-up
+  if (isExample() || d.sleepH > 0 || d.rhr > 0 || d.hrv > 0 || new Date().getHours() < 9) return '';
+  if (S.profile.createdAt && ymd(new Date(S.profile.createdAt)) === today) return '';
+  return `<section class="card"><div class="card-head"><h2>Today’s data</h2>${chip('warn', 'Not yet')}</div><p class="note">Paste your Shortcut to fill sleep, recovery and steps.</p>
+    <div class="actions"><button class="btn primary" data-action="daily-paste">Paste Shortcut</button></div></section>`;
 }
 function importNudge() {
   if (isExample()) return '';
