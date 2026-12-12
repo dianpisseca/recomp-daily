@@ -135,7 +135,7 @@ details.card[open]>summary{margin-bottom:14px}
 .ex-hint{font-size:13px;color:var(--ink-3);margin-top:2px}
 .ex-log{display:flex;align-items:center;gap:8px;margin-top:8px}
 .mini{width:78px;min-height:40px;padding:8px 10px}
-.meal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.mt-btns{display:flex;gap:4px;flex:none}.btn.fav{font-size:18px;padding-left:10px;padding-right:10px}.btn.fav.on{color:var(--accent)}
+.back{display:inline-flex;align-items:center;gap:2px;background:none;border:0;color:inherit;opacity:.5;font:inherit;font-size:14px;padding:4px 8px 4px 0;margin:0 0 6px -4px;cursor:pointer}.back:active{opacity:.8}.back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.meal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.mt-btns{display:flex;gap:4px;flex:none}.btn.fav{font-size:18px;padding-left:10px;padding-right:10px}.btn.fav.on{color:var(--accent)}
 .recipe>summary{display:inline-flex;align-items:center;gap:8px;padding:8px 0 2px;font-size:13px;font-weight:600;color:var(--accent)}
 .recipe ul{margin:8px 0;display:flex;flex-direction:column;gap:4px;font-size:14px;font-variant-numeric:tabular-nums}
 .recipe p{font-size:14px;color:var(--ink-2)}
@@ -1270,7 +1270,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16v';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16w';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1465,7 +1465,8 @@ const SYNC = { pending: 'Connecting', cloud: 'Saved privately', saving: 'Saving'
 const syncChip = () => `<span class="sync ${S.sync}"><span class="dot" aria-hidden="true"></span>${SYNC[S.sync]}</span>`;
 const radio = (name, value, label, cur) => `<input type="radio" name="${name}" id="${name}-${value}" value="${value}" data-change="radio"${cur === value ? ' checked' : ''}><label for="${name}-${value}">${label}</label>`;
 const field = (id, label, v, u, ph, mode) => `<div class="field"><label for="${id}">${label}</label><div class="with-unit"><input class="input" id="${id}" data-draft="1" inputmode="${mode || 'decimal'}" autocomplete="off" placeholder="${ph}" value="${esc(val(id, v))}"><span class="unit">${u}</span></div></div>`;
-const slabTop = left => `<div class="slab-top"><span class="left">${left}${isExample() ? chip('', 'Example') : ''}</span>${syncChip()}</div>`;
+const backBtn = (to, name) => `<button class="back" data-action="go" data-to="${to}" aria-label="Back to ${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${name}</button>`;
+const slabTop = (left, back) => `${back || ''}<div class="slab-top"><span class="left">${left}${isExample() ? chip('', 'Example') : ''}</span>${syncChip()}</div>`;
 function itemText(it) {
   const f = FOOD[it[0]], u = f[1], amt = it[1];
   if (u === 'g' || u === 'ml') return amt + ' ' + u + ' ' + f[0];
@@ -2242,7 +2243,7 @@ function viewMenu() {
       <details class="recipe"><summary>Ingredients and method</summary><ul>${x.items.map(it => `<li>${esc(itemText(it))}</li>`).join('')}</ul><p>${esc(x.how || '')}</p></details>
       <div class="field" style="margin-top:6px"><label for="same-${sl}">Make it same as</label><select class="input" id="same-${sl}" data-change="menu-same" data-date="${date}" data-slot="${sl}"><option value="">Choose a day</option>${dates.filter(z => z !== date).map(z => `<option value="${z}">${esc(lab(z))}: ${esc(((allMeals().find(mm => mm.id === (mn.picks[z] || {})[sl])) || {}).name || '')}</option>`).join('')}</select></div></li>`; }).join('');
   const done = mn.confirmed;
-  return `<header class="slab small">${slabTop('<span>Step 1 of 3</span>')}<h1 class="call">This week’s menu</h1><p class="slab-sub">Pick what you’ll eat ${esc(lab(dates[0]))} to ${esc(lab(dates[6]))}. Swap anything, or copy a meal from another day. Portions fit your targets automatically.</p></header>
+  return `<header class="slab small">${slabTop('<span>Step 1 of 3</span>', backBtn('grocery', 'Shop'))}<h1 class="call">This week’s menu</h1><p class="slab-sub">Pick what you’ll eat ${esc(lab(dates[0]))} to ${esc(lab(dates[6]))}. Swap anything, or copy a meal from another day. Portions fit your targets automatically.</p></header>
   <div class="stack">
     <div class="seg pick" role="radiogroup" aria-label="Day">${dates.map((z, k) => radio('menuday', String(k), lab(z), String(di))).join('')}</div>
     <section class="card sheet"><div class="card-head"><h2>${esc(dateLabel(date, { weekday: 'long', day: 'numeric', month: 'short' }))}</h2><span class="meta">${fmtE(plan.total.kcal)} ${unit()} · ${plan.total.p} g protein</span></div>
@@ -2401,7 +2402,7 @@ function planChart(x0, today) {
 }
 function viewMusclePlan() {
   const p = S.profile, t = targetsOf(p, S.days, todayStr()), a = macrosFor(t.trainK, t), b = macrosFor(t.restK, t), gain = Math.abs(t.weeklyKg);
-  return `<header class="slab small">${slabTop('<span>Your plan</span>')}<h1 class="call">Build muscle</h1><p class="slab-sub">A lean gain: about 10% over maintenance, roughly ${gain.toFixed(2)} kg a week, most of it muscle when you train hard and progressively.</p></header>
+  return `<header class="slab small">${slabTop('<span>Your plan</span>', backBtn('profile', 'Profile'))}<h1 class="call">Build muscle</h1><p class="slab-sub">A lean gain: about 10% over maintenance, roughly ${gain.toFixed(2)} kg a week, most of it muscle when you train hard and progressively.</p></header>
   <div class="stack"><section class="card sheet"><div class="card-head"><h2>Your energy</h2></div><table class="kv"><tbody>
     <tr><td>Maintenance (TDEE)</td><td>${fmtE(t.tdee)} ${unit()}</td></tr><tr><td>Daily target</td><td>${fmtE(t.avg)} ${unit()} (+${fmtE(t.avg - t.tdee)})</td></tr>
     <tr><td>Training days</td><td>${fmtE(a.kcal)} ${unit()}</td></tr><tr><td>Rest days</td><td>${fmtE(b.kcal)} ${unit()}</td></tr><tr><td>Protein, every day</td><td>${t.protein} g</td></tr></tbody></table></section>
@@ -2458,7 +2459,7 @@ function viewPlan() {
   const timeline = toLose >= 0.5 ? `<section class="card"><div class="card-head"><h2>Timeline</h2></div><p class="note">Projected 7-day average weight, ${loss ? PACES[sel.pace].name.toLowerCase() : 'recomp'} pace.</p>
       <div class="chart" data-ch="ch-plan" tabindex="0">${planChart(sel, today)}<div class="tip"></div></div>
       <table class="kv" style="margin-top:12px"><tbody>${rows}</tbody></table></section>` : '';
-  return `<header class="slab small">${slabTop('<span>Your plan</span>')}${head}</header>
+  return `<header class="slab small">${slabTop('<span>Your plan</span>', backBtn('profile', 'Profile'))}${head}</header>
   <div class="stack">${pick}${timeline}${inOut}${yoyo}${energy}
     <section class="card"><div class="card-head"><h2>How to read this</h2></div><ul class="plain">
       <li>The first week often drops more, mostly water and stored carbs. After that it settles to the pace above.</li>
