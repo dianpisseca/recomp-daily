@@ -117,6 +117,7 @@ details>summary{list-style:none;cursor:pointer}
 details>summary::-webkit-details-marker{display:none}
 details.card>summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
 details.card>summary .right{display:inline-flex;align-items:center;gap:10px}
+details.card>summary .sumlines{flex-basis:100%;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink-3)}#your-data>summary{flex-wrap:wrap}
 details.card>summary .right::after,.recipe>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--ink-3);border-bottom:2px solid var(--ink-3);transform:rotate(45deg);display:inline-block;margin-left:2px}
 details.card[open]>summary .right::after,.recipe[open]>summary::after{transform:rotate(-135deg)}
 details.card[open]>summary{margin-bottom:14px}
@@ -1056,7 +1057,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14l';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14m';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1857,8 +1858,7 @@ function dataCard(ex, where) {
   const lb = S.state.lastBackup, r = restorePending, day = t => esc(dateLabel(ymd(new Date(t)), { day: 'numeric', month: 'short', year: 'numeric' }));
   const confirm = r ? `<div class="confirm" id="restore-confirm"><p>${r.at ? 'Backup from ' + day(r.at) : 'This backup'} holds ${r.profile ? 'your profile and ' : ''}${nf.format(r.dates.length)} ${r.dates.length === 1 ? 'day' : 'days'}. Anything newer on this ${DEVICE} is kept.</p>
       <div class="actions"><button class="btn primary" data-action="restore-yes">Restore</button><button class="btn quiet" data-action="restore-no">Cancel</button></div></div>` : '';
-  return `<details class="card fold" id="your-data" data-fold="data"${S.ui.f_data ? ' open' : ''}><summary><h2>Your data</h2><span class="right">${S.sync === 'error' ? chip('bad', 'Not saving') : ''}</span></summary>
-      <p class="note" style="margin-top:8px">Kept on this phone only. Download a backup now and then.</p>
+  return `<details class="card fold" id="your-data" data-fold="data"${S.ui.f_data ? ' open' : ''}><summary><h2>Your data</h2><span class="right">${S.sync === 'error' ? chip('bad', 'Not saving') : ''}</span><div class="sumlines"><span>Stored on this phone only</span><span>${lb ? 'Last backup ' + day(lb) : 'No backup yet'}</span><span>Version ${VERSION}</span></div></summary>
       ${ex ? '' : `<p class="note" id="backup-line" style="margin-top:12px">${lb ? 'Last backup: ' + day(lb) + '.' : 'No backup yet.'}</p>`}
       ${confirm || `<div class="actions">${ex ? '' : `<button class="btn" data-action="backup">Download backup</button>`}<button class="btn" data-action="restore-pick">Restore backup</button>${erase}</div>`}
       <p class="note err" id="backup-note" aria-live="polite" style="margin-top:10px">${esc(S.ui.backupNote || '')}</p>
@@ -1905,20 +1905,20 @@ function importCard() {
   const li = S.state.lastImport, imp = S.imp, ld = S.state.lastDaily;
   return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Health import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
     <p class="legend">Every day: one tap with a Shortcut</p>
-    <p class="note">Run the Shortcut, then tap Import.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
-    <div class="fset" style="margin-top:8px"><span class="legend" id="lg-rf">Steps, Move and exercise count for</span><div class="seg" role="radiogroup" aria-labelledby="lg-rf">${[['y', 'Yesterday (morning run)'], ['t', 'Today (evening run)']].map(o => radio('ringsfor', o[0], o[1], S.state.ringsFor || 'y')).join('')}</div></div>
-    <div class="actions"><button class="btn primary" data-action="daily-paste">Import Apple Health data</button></div>
+    <p class="note">Run the Shortcut, then tap Paste Shortcut.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
+    <div class="fset" style="margin-top:8px"><span class="legend" id="lg-rf">Steps, Move and exercise count for</span><div class="seg" role="radiogroup" aria-labelledby="lg-rf">${[['y', 'Yesterday (morning import)'], ['t', 'Today (evening import)']].map(o => radio('ringsfor', o[0], o[1], S.state.ringsFor || 'y')).join('')}</div></div>
+    <div class="actions"><button class="btn primary" data-action="daily-paste">Paste Shortcut</button></div>
     <details class="recipe" style="margin-top:8px"><summary>Set up the Shortcut once (5 minutes)</summary><ol class="steps">
       <li>Open the Shortcuts app, tap +, name it Recomp Daily.</li>
       <li>For each number you want, add <b>Find Health Samples</b> (Type: Steps, Active Energy, Exercise Minutes, Sleep, Resting Heart Rate, Heart Rate Variability, Weight, Body Fat Percentage or Lean Body Mass; Start Date: is in the last 1 day), then <b>Calculate Statistics</b> (Sum for steps, energy, exercise and sleep; Average for the rest).</li>
       <li>Add a <b>Text</b> action and type: RD1|steps=… |move=… |ex=… |sleep=… |rhr=… |hrv=… |weight=… |bf=… |lean=… placing each Statistics result after its = sign. Sleep in hours; leave out any you don’t track.</li>
       <li>Add <b>Copy to Clipboard</b>. Optional: an Automation to run it every morning or evening.</li></ol>
-      <p class="note">Morning run: body data goes on today; steps, Move and exercise on yesterday.</p></details>
+      <p class="note">Morning import: body data goes on today; steps, Move and exercise on yesterday.</p></details>
     <details class="recipe" style="margin-top:8px"><summary>Catch-up: full Health export</summary>
     <p class="note">Adds workouts and history. Stays on this phone.</p>
     <ol class="steps"><li>In the Health app, tap your picture at the top right.</li><li>Tap Export All Health Data, then Export. A long history takes a few minutes.</li><li>Choose Save to Files.</li><li>Come back here, tap Import and pick export.zip.</li></ol>
     <div class="fset" style="margin-top:14px"><span class="legend" id="lg-imprange">How far back</span><div class="seg" role="radiogroup" aria-labelledby="lg-imprange">${[['1d', 'Yesterday'], ['tw', 'This week'], ['lw', 'Last week'], ['all', 'All time']].map(o => radio('imprange', o[0], o[1], S.draft.imprange || (li ? 'tw' : 'all'))).join('')}</div></div>
-    ${imp.busy ? `<div class="meter" role="progressbar" aria-label="Reading the export" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${imp.pct}"><i id="imp-bar" style="width:${imp.pct}%"></i></div><div class="actions"><button class="btn" data-action="health-stop">Stop</button></div>` : `<div class="actions"><button class="btn primary" data-action="health-pick">Import export.zip</button></div>`}
+    ${imp.busy ? `<div class="meter" role="progressbar" aria-label="Reading the export" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${imp.pct}"><i id="imp-bar" style="width:${imp.pct}%"></i></div><div class="actions"><button class="btn" data-action="health-stop">Stop</button></div>` : `<div class="actions"><button class="btn primary" data-action="health-pick">Import Apple Health.zip</button></div>`}
     <p class="note${imp.err ? ' err' : ''}" id="imp-note" aria-live="polite" style="margin-top:10px">${esc(imp.note)}</p>
     <p class="note" id="imp-save" aria-live="polite" style="margin-top:6px">${esc(saveLine())}</p></details></section>`;
 }
