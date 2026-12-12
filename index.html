@@ -971,12 +971,14 @@ function scaleMeals(chosen, K, P) {
   let sP = Math.abs(den) > 1e-6 ? clamp((K * PB - P * B) / den, 0.6, 1.9) : K / (A + B), sC = (K - sP * A) / B;
   if (sC < 0.5) { sC = 0.5; sP = clamp((K - sC * B) / A, 0.5, 2.2); }
   else if (sC > 2.2) { sC = 2.2; sP = clamp((K - sC * B) / A, 0.5, 2.2); }
+  const R = 1.35;      // keep each recipe looking like itself: protein and carb parts never drift more than 1.35x apart; a shake covers any protein left
+  if (sP > sC * R) { sC = K / (R * A + B); sP = sC * R; } else if (sP * R < sC) { sP = K / (A + R * B); sC = sP * R; }
   return chosen.map(([slot, m]) => {
     const items = m.items.map(([id, amt]) => [id, amt * (isPro(id) ? sP : sC)]);
     const want = items.reduce((a, it) => a + perUnit(it[0], it[1], 2), 0);
     let fixed = 0, loose = 0;      // whole eggs, slices and wraps round first; the weighed foods absorb the difference
     items.forEach(it => { if (isCount(it[0])) { it[1] = Math.max(1, Math.round(it[1])); fixed += perUnit(it[0], it[1], 2); } else loose += perUnit(it[0], it[1], 2); });
-    const adj = loose > 0 ? clamp((want - fixed) / loose, 0.5, 1.6) : 1;
+    const adj = loose > 0 ? clamp((want - fixed) / loose, 0.75, 1.3) : 1;
     items.forEach(it => { if (!isCount(it[0])) it[1] = roundAmt(it[0], it[1] * adj); });
     return Object.assign({ slot, id: m.id, name: m.name, how: m.how, items }, macrosOfItems(items));
   });
@@ -1014,9 +1016,10 @@ function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   // close what rounding left over: protein on the largest weighed protein food, then energy on the largest weighed carbohydrate
   const fix = (pred, col, gap) => {
     let best = null;
-    meals.forEach(m => m.items.forEach(it => { if (!isCount(it[0]) && pred(it[0])) { const k = perUnit(it[0], it[1], col); if (!best || k > best.k) best = { m, it, k }; } }));
+    const room = it => { const o = it.o || (it.o = it[1]); return gap > 0 ? it[1] < o * 1.25 - 2 : it[1] > o * 0.8 + 2; };     // each food moves at most -20% / +25% from its scaled amount
+    meals.forEach(m => m.items.forEach(it => { if (!isCount(it[0]) && pred(it[0]) && room(it)) { const k = perUnit(it[0], it[1], col); if (!best || k > best.k) best = { m, it, k }; } }));
     if (!best) return;
-    best.it[1] = Math.max(20, rnd(clamp(best.it[1] + gap / (FOOD[best.it[0]][col] / 100), best.it[1] * 0.6, best.it[1] * 1.5), 5));
+    best.it[1] = Math.max(20, rnd(clamp(best.it[1] + gap / (FOOD[best.it[0]][col] / 100), best.it.o * 0.8, best.it.o * 1.25), 5));
     Object.assign(best.m, macrosOfItems(best.m.items));
   };
   const gp = protein - sum().p;
@@ -1025,7 +1028,7 @@ function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   if (gp2 > 6) { const pw = diet === 'vegan' || bad.has('whey') ? 'plantp' : 'whey', g = clamp(rnd(gp2 / 0.8, 5), 10, 40); let b = meals.find(m => m.id === 'boost');
     if (b) b.items[0][1] += g; else { b = { slot: 'x', id: 'boost', name: 'Protein top-up shake', how: 'Shake with water and have it whenever suits.', items: [[pw, g]] }; meals.push(b); }
     Object.assign(b, macrosOfItems(b.items)); } };
-  const energy = () => { for (let i = 0; i < 4; i++) { const gk = kcal - sum().kcal; if (Math.abs(gk) > 20) fix(id => !isPro(id) && id !== 'oil' && id !== 'sauce', 2, gk); } };
+  const energy = () => { for (let i = 0; i < 8; i++) { const gk = kcal - sum().kcal; if (Math.abs(gk) > 20) fix(id => !isPro(id) && id !== 'oil' && id !== 'sauce', 2, gk); } };
   topUp(); energy(); topUp(); energy();
   return { meals, total: sum() };
 }
@@ -1275,7 +1278,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16x';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.16y';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
