@@ -1,6 +1,6 @@
 /* Recomp Daily: keeps the app's own files on the device so it opens without a connection.
    Nothing you enter passes through here; your data stays in the app's storage on the device. */
-const CACHE = 'recomp-daily-shell-v22';
+const CACHE = 'recomp-daily-shell-v23';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'favicon-32.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

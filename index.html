@@ -895,7 +895,7 @@ function niceTicks(min, max, count) {
 /* ----- Apple Health export: scans the XML as it streams past and keeps only daily totals ----- */
 function healthScanner(cutoff) {
   const P = '<Record type="HK', QT = 'QuantityTypeIdentifier', CT = 'CategoryTypeIdentifierSleepAnalysis"';
-  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {}, works = {}, hrv = {};
+  const steps = {}, energy = {}, exercise = {}, sleep = {}, rhr = {}, mass = {}, fat = {}, rings = {}, works = {}, hrv = {}, lean = {};
   const sleepCut = addDays(cutoff, -1);        // a night starts the evening before the day it counts for
   let carry = '', kept = 0;
   const attr = (tag, name) => { const k = tag.indexOf(' ' + name + '="'); if (k < 0) return ''; const a = k + name.length + 3, b = tag.indexOf('"', a); return b < 0 ? '' : tag.slice(a, b); };
@@ -916,6 +916,7 @@ function healthScanner(cutoff) {
     else if (kind === 'RestingHeartRate') { const c = rhr[date]; if (!c || start >= c.at) rhr[date] = { at: start, v }; }
     else if (kind === 'HRV') { const c = hrv[date] || (hrv[date] = { s: 0, n: 0 }); if (v > 5 && v < 300) { c.s += v; c.n++; } }
     else if (kind === 'BodyFatPercentage') { const pc = v <= 1 ? v * 100 : v, c = fat[date]; if (!c || start < c.at) fat[date] = { at: start, v: pc }; }
+    else if (kind === 'LeanBodyMass') { const kg = /lb/i.test(unit) ? v * 0.45359237 : unit === 'g' ? v / 1000 : v, c = lean[date]; if (!c || start < c.at) lean[date] = { at: start, v: kg }; }
     else if (kind === 'BodyMass') { const kg = /lb/i.test(unit) ? v * 0.45359237 : /st/i.test(unit) ? v * 6.35029318 : unit === 'g' ? v / 1000 : v, c = mass[date]; if (!c || start < c.at) mass[date] = { at: start, v: kg }; }
     kept++;
   }
@@ -942,7 +943,7 @@ function healthScanner(cutoff) {
     for (;;) {
       const i = buf.indexOf(P, pos); if (i < 0) break;
       const t = i + P.length; let kind = '';
-      if (buf.startsWith(QT, t)) { const k = t + QT.length; kind = buf.startsWith('StepCount"', k) ? 'StepCount' : buf.startsWith('ActiveEnergyBurned"', k) ? 'ActiveEnergyBurned' : buf.startsWith('RestingHeartRate"', k) ? 'RestingHeartRate' : buf.startsWith('BodyMass"', k) ? 'BodyMass' : buf.startsWith('BodyFatPercentage"', k) ? 'BodyFatPercentage' : buf.startsWith('HeartRateVariabilitySDNN"', k) ? 'HRV' : buf.startsWith('AppleExerciseTime"', k) ? 'AppleExerciseTime' : ''; }
+      if (buf.startsWith(QT, t)) { const k = t + QT.length; kind = buf.startsWith('StepCount"', k) ? 'StepCount' : buf.startsWith('ActiveEnergyBurned"', k) ? 'ActiveEnergyBurned' : buf.startsWith('RestingHeartRate"', k) ? 'RestingHeartRate' : buf.startsWith('BodyMass"', k) ? 'BodyMass' : buf.startsWith('LeanBodyMass"', k) ? 'LeanBodyMass' : buf.startsWith('BodyFatPercentage"', k) ? 'BodyFatPercentage' : buf.startsWith('HeartRateVariabilitySDNN"', k) ? 'HRV' : buf.startsWith('AppleExerciseTime"', k) ? 'AppleExerciseTime' : ''; }
       else if (buf.startsWith(CT, t)) kind = 'Sleep';
       if (!kind) { pos = t; continue; }
       const end = buf.indexOf('>', t); if (end < 0) break;
@@ -989,6 +990,7 @@ function healthScanner(cutoff) {
     Object.keys(Object.assign({}, exm, rings)).forEach(d => { const x = rings[d] && rings[d].ex > 0 ? rings[d].ex : exm[d] || 0; if (x >= 1 && x <= 1000) day(d).exerciseMin = Math.round(x); });
     for (const d in rhr) if (rhr[d].v >= 30 && rhr[d].v <= 130) day(d).rhr = Math.round(rhr[d].v);
     for (const d in mass) if (mass[d].v >= 30 && mass[d].v <= 300) day(d).weightKg = +mass[d].v.toFixed(1);
+    for (const d in lean) if (lean[d].v >= 20 && lean[d].v <= 150) day(d).ffmKg = +lean[d].v.toFixed(1);
     for (const d in fat) if (fat[d].v >= 3 && fat[d].v <= 60) day(d).bodyFat = +fat[d].v.toFixed(1);
     for (const d in hrv) if (hrv[d].n) day(d).hrv = Math.round(hrv[d].s / hrv[d].n);
     for (const d in works) { const l = Object.keys(works[d]).sort().map(k => works[d][k]).filter(w => w.min >= 3); if (l.length) day(d).workouts = l; }
@@ -1051,7 +1053,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14b';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1863,12 +1865,12 @@ function importCard() {
   const li = S.state.lastImport, imp = S.imp, ld = S.state.lastDaily;
   return `<section class="card sheet" id="health-import"><div class="card-head"><h2>Health import</h2>${li ? chip('good', 'Imported ' + esc(dateLabel(ymd(new Date(li.at)), { day: 'numeric', month: 'short' }))) : ''}</div>
     <p class="legend">Every day: one tap with a Shortcut</p>
-    <p class="note">Run your “Recomp Daily” Shortcut, then tap Paste. It brings in today’s weight, body fat, sleep, resting heart rate and HRV, and the day’s steps, Move and exercise.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
+    <p class="note">Run your “Recomp Daily” Shortcut, then tap Paste. It brings in today’s weight, body fat and lean mass (from Renpho), sleep, resting heart rate and HRV, and the day’s steps, Move and exercise.${ld ? ' Last pasted ' + esc(dateLabel(ymd(new Date(ld)), { weekday: 'short', day: 'numeric', month: 'short' })) + '.' : ''}</p>
     <div class="actions"><button class="btn primary" data-action="daily-paste">Paste from Shortcut</button></div>
     <details class="recipe" style="margin-top:8px"><summary>Set up the Shortcut once (5 minutes)</summary><ol class="steps">
       <li>Open the Shortcuts app, tap +, name it Recomp Daily.</li>
-      <li>For each number you want, add <b>Find Health Samples</b> (Type: Steps, Active Energy, Exercise Minutes, Sleep, Resting Heart Rate, Heart Rate Variability, Weight or Body Fat Percentage; Start Date: is today, or in the last 1 day for sleep), then <b>Calculate Statistics</b> (Sum for steps, energy, exercise and sleep; Average for the rest).</li>
-      <li>Add a <b>Text</b> action and type: RD1|steps=… |move=… |ex=… |sleep=… |rhr=… |hrv=… |weight=… |bf=… placing each Statistics result after its = sign. Sleep in hours; leave out any you don’t track.</li>
+      <li>For each number you want, add <b>Find Health Samples</b> (Type: Steps, Active Energy, Exercise Minutes, Sleep, Resting Heart Rate, Heart Rate Variability, Weight, Body Fat Percentage or Lean Body Mass; Start Date: is today, or in the last 1 day for sleep), then <b>Calculate Statistics</b> (Sum for steps, energy, exercise and sleep; Average for the rest).</li>
+      <li>Add a <b>Text</b> action and type: RD1|steps=… |move=… |ex=… |sleep=… |rhr=… |hrv=… |weight=… |bf=… |lean=… placing each Statistics result after its = sign. Sleep in hours; leave out any you don’t track.</li>
       <li>Add <b>Copy to Clipboard</b>. Optional: an Automation to run it every morning or evening.</li></ol>
       <p class="note">Steps, Move and exercise go on today if you paste after midday, otherwise on yesterday.</p></details>
     <p class="legend" style="margin-top:14px">Catch-up: the full Health export</p>
@@ -2492,7 +2494,7 @@ async function healthText(file) {
   return { stream: raw.pipeThrough(new TextDecoderStream()), size: best.usize || best.csize * 12 };
 }
 const IMP_DAYS = { '1d': 1, '1w': 8, '3m': 90, '1y': 365, '2y': 730 };
-const IMPORT_FIELDS = [['hrv', 'HRV'], ['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
+const IMPORT_FIELDS = [['ffmKg', 'fat-free mass'], ['hrv', 'HRV'], ['workouts', 'workouts'], ['bodyFat', 'body fat'], ['steps', 'steps'], ['activeKcal', 'Move'], ['exerciseMin', 'exercise'], ['sleepH', 'sleep'], ['rhr', 'resting heart rate'], ['weightKg', 'weight']];
 async function importHealth(file) {
   if (guard() || S.imp.busy || !file) return;
   const imp = S.imp, today = todayStr(), scan = healthScanner(addDays(today, -(IMP_DAYS[S.draft.imprange || (S.state.lastImport ? '1w' : '2y')] || 730)));
