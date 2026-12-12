@@ -10,6 +10,6 @@
   <rect width="512" height="512" fill="#0A0A0B"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#1E1F22" stroke-width="34"/>
   <circle cx="256" cy="256" r="178" fill="none" stroke="#D7F75B" stroke-width="34" stroke-linecap="round" stroke-dasharray="895 1119" transform="rotate(-90 256 256)"/>
-  <path d="M160 372 L206 222 L252 296 L302 168 L352 372" clip-path="url(#base)" fill="none" stroke="url(#m)" stroke-width="42" stroke-linecap="butt" stroke-linejoin="round" stroke-miterlimit="2"/>
+  <path d="M170 338 L206 222 L252 296 L302 168 L344 338" fill="none" stroke="url(#m)" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M252 296 L302 168 L346 346" fill="none" stroke="#FFFFFF" stroke-width="42" stroke-linecap="butt" stroke-linejoin="round" clip-path="url(#cap)"/>
 </svg>
