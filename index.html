@@ -1026,7 +1026,12 @@ function weekStreak(p, days, today) {   // whole weeks in a row (Monday to Sunda
 }
 const WORKOUT_NAME = t => ({ TraditionalStrengthTraining: 'Strength training', FunctionalStrengthTraining: 'Functional strength', Swimming: 'Swim', Running: 'Run', Walking: 'Walk', Cycling: 'Ride', HighIntensityIntervalTraining: 'HIIT', Yoga: 'Yoga', Hiking: 'Hike', Elliptical: 'Elliptical', Rowing: 'Rowing', CoreTraining: 'Core', Pilates: 'Pilates', Dance: 'Dance', CrossTraining: 'Cross training' })[t] || t.replace(/([a-z])([A-Z])/g, '$1 $2');
 const doneList = d => (d && Array.isArray(d.sessions) ? d.sessions : (d && d.sessionDone ? (d.extraDone || []).concat(d.session || '') : (d && d.extraDone) || []));
-function sessionsOver(days, from, to) { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) n += doneList(days[d]).length; return n; }
+const WATCH_LIFT = /Strength|Functional|Cross|HIIT|Core/i;
+function sessN(d) {          // sessions that count: ticked in the app, or (if chosen at setup) Apple Watch strength workouts
+  if (!d) return 0; const src = typeof S !== 'undefined' && S.profile ? S.profile.sessSrc : null;
+  return src === 'watch' ? Math.max(Array.isArray(d.workouts) ? d.workouts.filter(w => WATCH_LIFT.test(w.type || '')).length : 0, d.watchSess || 0) : doneList(d).length;
+}
+function sessionsOver(days, from, to) { let n = 0; for (let d = from; d <= to; d = addDays(d, 1)) n += sessN(days[d]); return n; }
 function latestOn(days, from, key, back) { for (let i = 0; i <= back; i++) { const d = addDays(from, -i), v = days[d] && days[d][key]; if (v > 0) return { date: d, v }; } return null; }
 // the second value is 1 where the newest complete figure belongs to yesterday (the rings) and 0 where it is this morning's
 const METRICS = [['weightKg', 0], ['steps', 1], ['activeKcal', 1], ['exerciseMin', 1], ['sleepH', 0], ['rhr', 0]];
@@ -1058,7 +1063,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14s';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.14t';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1230,7 +1235,8 @@ function weekRows() {
   for (let i = 0; i < 7; i++) {
     const date = addDays(mon, i), d = days[date] || {}, sched = p.trainDays.includes(parseYmd(date).getDay());
     const row = { date, when: date < today ? 'past' : date === today ? 'today' : 'future' };
-    if (d.sessionDone && SESSIONS[d.session]) { row.type = 'train'; row.sid = d.session; row.done = true; row.all = doneList(d).map(x => (typeof x === 'object' ? x.sid : x)).filter(x => SESSIONS[x]); }
+    if (p.sessSrc === 'watch' && date <= today && sessN(d) > 0) { row.type = 'train'; row.sid = d.session || (sched && prog.length ? prog[ptr % prog.length] : null); row.done = true; row.watch = true; row.all = []; }
+    else if (d.sessionDone && SESSIONS[d.session] && p.sessSrc !== 'watch') { row.type = 'train'; row.sid = d.session; row.done = true; row.all = doneList(d).map(x => (typeof x === 'object' ? x.sid : x)).filter(x => SESSIONS[x]); }
     else if (row.when === 'past') row.type = date < began ? 'pre' : sched ? 'missed' : 'rest';
     else if (row.when === 'today') { const tp = todayPlan(); row.type = tp.type; row.sid = tp.sid; if (tp.type === 'train') ptr++; }
     else if (sched && prog.length) { row.type = 'train'; row.sid = prog[ptr % prog.length]; ptr++; }
@@ -1744,7 +1750,7 @@ function streakCard(p, days, today) {
   if (isExample()) return '';
   const t = targetsOf(p, days, today), prog = programOf(p), pls = {};
   const hit = date => { const d = days[date] || {}, pl = pls[date] || (pls[date] = plansFor([date])[0]), tgt = pl ? pl.meals.reduce((a, m) => a + m.p, 0) : 0, ep = pl ? pl.meals.filter(m => d.eaten && d.eaten[m.slot]).reduce((a, m) => a + m.p, 0) + (d.extra || []).reduce((a, x) => a + (x.p || 0), 0) : 0, train = prog.length && p.trainDays.includes(parseYmd(date).getDay()) && !d.restToday;
-    return { steps: d.steps >= t.stepGoal, protein: tgt > 0 && ep >= tgt * 0.9, train: train ? doneList(d).length > 0 : null }; };
+    return { steps: d.steps >= t.stepGoal, protein: tgt > 0 && ep >= tgt * 0.9, train: train ? sessN(d) > 0 : null }; };
   const run = k => { let n = 0; for (let i = 1; i < 60; i++) { const h = hit(addDays(today, -i)); if (h[k] === null) continue; if (!h[k]) break; n++; } return n + (hit(today)[k] ? 1 : 0); };
   let got = 0, can = 0; for (let i = 1; i <= 7; i++) { const h = hit(addDays(today, -i)); ['steps', 'protein', 'train'].forEach(k => { if (h[k] !== null) { can++; if (h[k]) got++; } }); }
   const pc = can ? got / can : 0, grade = pc >= 0.85 ? 'A' : pc >= 0.7 ? 'B' : pc >= 0.5 ? 'C' : 'D';
@@ -1877,6 +1883,7 @@ function viewProfile() {
       ${seg('Lifting experience', 'level', 'level', 'beginner', [['beginner', 'Under a year'], ['intermediate', 'A year or more']])}
       ${seg('Favourite cuisine for lunch and dinner', 'cuisine', 'cuisine', 'any', [['any', 'Mix it up'], ['asian', 'Asian (Thai, Viet, Indonesian, Korean, Japanese, Indian)'], ['med', 'Mediterranean'], ['western', 'Western']])}
       ${seg('Usual wake-up time', 'wake', 'wake', '6.5', [['5.5', '5:30'], ['6', '6:00'], ['6.5', '6:30'], ['7', '7:00'], ['7.5', '7:30'], ['8', '8:00']])}
+      ${seg('Count workouts from', 'sesssrc', 'sessSrc', 'app', [['app', 'Ticked in this app'], ['watch', 'Apple Watch (import)']])}
       ${seg('Carbs', 'carbs', 'carbs', 'moderate', [['moderate', 'Moderate (recommended)'], ['higher', 'Higher carb'], ['lower', 'Lower carb']])}
       <p class="note" style="margin-top:-10px">Moderate carbs suit lifting best.</p>
       ${seg('Eating window (intermittent fasting)', 'window', 'window', 'none', [['none', 'No fasting'], ['12', '12:12'], ['14', '14:10'], ['16', '16:8']])}
@@ -1943,7 +1950,8 @@ function parseDaily(txt) {        // RD1|steps=8123|move=512|ex=42|sleep=7.4|rhr
     else if (k === 'hrv' && v >= 5 && v <= 300) out.morning.hrv = Math.round(v);
     else if (k === 'steps' && v >= 0 && v <= 100000) out.rings.steps = Math.round(v);
     else if (k === 'move' && v >= 0 && v <= 10000) out.rings.activeKcal = Math.round(v > 4000 ? v / KJ : v);
-    else if (k === 'ex' && v >= 0 && v <= 1440) out.rings.exerciseMin = Math.round(v); });
+    else if (k === 'ex' && v >= 0 && v <= 1440) out.rings.exerciseMin = Math.round(v);
+    else if (k === 'wo' && v >= 0 && v <= 10) out.rings.watchSess = Math.round(v); });
   return Object.keys(out.morning).length || Object.keys(out.rings).length ? out : null;
 }
 function importCard() {
@@ -2446,7 +2454,7 @@ function saveProfile() {
   if (gw != null && gw < 18.5 * Math.pow(h / 100, 2)) return fail('That goal is below a healthy weight for your height (BMI 18.5). Pick ' + Math.ceil(18.5 * Math.pow(h / 100, 2)) + ' kg or more.', 'pf-goalw');
   if (td.length < 2) return fail('Pick at least two training days. Lifting is what tells your body to keep muscle while fat comes off.', 'td-1');
   const old = S.profile, now = Date.now(), goal = q('goal') || 'loss';
-  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, limits: Array.prototype.map.call(document.querySelectorAll('[data-change="limits"]:checked'), x => x.value), carbs: q('carbs') || 'moderate', wake: q('wake') || '6.5', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), stepGoal: sg == null ? null : Math.round(sg / 100) * 100, pace: old && PACES[old.pace] ? old.pace : 'steady',
+  const np = { sex, age: Math.round(age), heightCm: Math.round(h), weightKg: +w.toFixed(1), bodyFat: bf == null ? null : +bf.toFixed(1), goal, lifestyle: q('lifestyle') || 'desk', trainDays: td, equipment: q('equipment') || 'gym', level: q('level') || 'beginner', diet: q('diet') || 'any', energyUnit: q('energy') || 'kcal', name: ((document.getElementById('pf-name') || {}).value || '').trim().slice(0, 30), extraSets: +q('extrasets') || 0, limits: Array.prototype.map.call(document.querySelectorAll('[data-change="limits"]:checked'), x => x.value), carbs: q('carbs') || 'moderate', sessSrc: q('sesssrc') || 'app', wake: q('wake') || '6.5', cuisine: q('cuisine') || 'any', window: q('window') || 'none', cardio: (a => (a.length ? a : ['walk']))(Array.prototype.map.call(document.querySelectorAll('[data-change="cardio"]:checked'), x => x.value)), foodSwap: old && old.foodSwap ? old.foodSwap : {}, fitness: q('fitness') || 'some', paceSince: old && old.paceSince ? old.paceSince : todayStr(), avoid: Array.prototype.map.call(document.querySelectorAll('[data-change="avoid"]:checked'), x => x.value), shopDay: q('shopday') === '' ? 6 : +q('shopday'), people: +q('people') || 1, goalWeightKg: gw == null ? null : +gw.toFixed(1), stepGoal: sg == null ? null : Math.round(sg / 100) * 100, pace: old && PACES[old.pace] ? old.pace : 'steady',
     kcalAdjust: old && old.goal === goal ? old.kcalAdjust || 0 : 0, lastAdjust: old && old.goal === goal ? old.lastAdjust || null : null, createdAt: old ? old.createdAt || now : now, updatedAt: now };
   if (old && programOf(old).join() !== programOf(np).join()) { S.state = Object.assign({}, S.state, { pointer: 0 }); persistState(); }
   const before = old ? targetsOf(old, S.days, todayStr()) : null;
