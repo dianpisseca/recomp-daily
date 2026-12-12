@@ -135,7 +135,7 @@ details.card[open]>summary{margin-bottom:14px}
 .ex-hint{font-size:13px;color:var(--ink-3);margin-top:2px}
 .ex-log{display:flex;align-items:center;gap:8px;margin-top:8px}
 .mini{width:78px;min-height:40px;padding:8px 10px}
-.back{display:inline-flex;align-items:center;gap:2px;background:none;border:0;color:inherit;opacity:.5;font:inherit;font-size:14px;padding:4px 8px 4px 0;margin:0 0 6px -4px;cursor:pointer}.back:active{opacity:.8}.back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.meal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.mt-btns{display:flex;gap:4px;flex:none}.btn.fav{font-size:18px;padding-left:10px;padding-right:10px}.btn.fav.on{color:var(--accent)}
+.back{display:inline-flex;align-items:center;gap:2px;background:none;border:0;color:inherit;opacity:.5;font:inherit;font-size:14px;padding:4px 8px 4px 0;margin:0 0 6px -4px;cursor:pointer}.back:active{opacity:.8}.back svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.ing-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.ing-alt{background:none;border:0;padding:2px 0 2px 8px;font:inherit;font-size:12px;color:var(--ink-3);opacity:.8;cursor:pointer;white-space:nowrap;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.25)}.ing-alt[aria-expanded=true]{color:var(--accent);opacity:1}.ing-opts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.chip-btn{background:var(--line,rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.12);color:inherit;border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}.chip-btn:active{border-color:var(--accent)}.meal-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.mt-btns{display:flex;gap:4px;flex:none}.btn.fav{font-size:18px;padding-left:10px;padding-right:10px}.btn.fav.on{color:var(--accent)}
 .recipe>summary{display:inline-flex;align-items:center;gap:8px;padding:8px 0 2px;font-size:13px;font-weight:600;color:var(--accent)}
 .recipe ul{margin:8px 0;display:flex;flex-direction:column;gap:4px;font-size:14px;font-variant-numeric:tabular-nums}
 .recipe p{font-size:14px;color:var(--ink-2)}
@@ -985,7 +985,7 @@ function scaleMeals(chosen, K, P) {
     items.forEach(it => { if (isCount(it[0])) { it[1] = Math.max(1, Math.round(it[1])); fixed += perUnit(it[0], it[1], 2); } else loose += perUnit(it[0], it[1], 2); });
     const adj = loose > 0 ? clamp((want - fixed) / loose, 0.75, 1.3) : 1;
     items.forEach(it => { if (!isCount(it[0])) it[1] = roundAmt(it[0], it[1] * adj); });
-    return Object.assign({ slot, id: m.id, name: m.name, how: m.how, items }, macrosOfItems(items));
+    return Object.assign({ slot, id: m.id, name: m.name, how: m.how, items, swapped: m.swapped }, macrosOfItems(items));
   });
 }
 let MY_MEALS = [];
@@ -1007,9 +1007,12 @@ function mealPlanFor(date, kcal, protein, diet, swaps, avoid, fswap, cuisine) {
   const pick = (slot, off) => { const want = chosenIds[slot] && allMeals().find(m => m.id === chosenIds[slot] && m.slot === slot && ok.includes(m.d)); if (want) return want; if (!sw[slot]) { const fv = pool(slot).filter(m => FAV_MEALS.has(m.id)); if (fv.length && (dow + off) % 3 === 0) return fv[(wk + dow + off) % fv.length]; } const list = shuffled(pool(slot), wk * 7 + off + slot.charCodeAt(0)), k = dow + (sw[slot] || 0) + (list.length > 7 ? (wk * 3) % list.length : 0); return list[((k % list.length) + list.length) % list.length]; };
   const chosen = [['b', pick('b', 0)], ['l', pick('l', 2)], ['d', pick('d', 4)], ['s', pick('s', 1)]];
   if (!sw.d && !chosenIds.d && chosen[1][1].items[0][0] === chosen[2][1].items[0][0]) { const list = pool('d'); chosen[2][1] = list[(list.indexOf(chosen[2][1]) + 1) % list.length]; }
-  if (fswap && Object.keys(fswap).length) chosen.forEach(c => { if (c[1].items.some(it => fswap[it[0]])) c[1] = Object.assign({}, c[1], { items: c[1].items.map(it => swapItem(it, fswap[it[0]])) }); });
   const sumK = chosen.reduce((a, c) => a + macrosOfItems(c[1].items).kcal, 0);
   if (kcal / sumK > 1.35) { const list = pool('s'); chosen.push(['s2', list[(list.indexOf(chosen[3][1]) + 1) % list.length]]); }
+  const ing = sw.ing || {};      // ingredient swaps: the week-wide ones from the shopping list, then this meal's own choices
+  chosen.forEach(c => { const m = c[1], own = ing[c[0]] && ing[c[0]].meal === m.id ? ing[c[0]].sw || {} : {}, map = Object.assign({}, fswap || {}, own), pairs = [];
+    const items = m.items.map(it => { const to = map[it[0]]; if (!to || to === it[0] || !FOOD[to] || !ok.includes(FOOD_TAG(to)) || bad.has(to)) return it; pairs.push([it[0], to]); return swapItem(it, to); });
+    if (pairs.length) c[1] = Object.assign({}, m, { items, how: rewriteHow(m.how, pairs), swapped: pairs }); });
   let meals = scaleMeals(chosen, kcal, protein);
   const sum = () => meals.reduce((a, m) => ({ kcal: a.kcal + m.kcal, p: a.p + m.p, c: a.c + m.c, f: a.f + m.f }), { kcal: 0, p: 0, c: 0, f: 0 });
   const short = protein - sum().p;
@@ -1049,8 +1052,21 @@ const ALT = {
   pasta: ['noodles', 'rice'], noodles: ['pasta', 'rice'], bread: ['wrap', 'ricecake'], wrap: ['bread', 'ricecake'], ricecake: ['bread'], oats: ['bread', 'ricecake'],
   banana: ['apple', 'berries'], apple: ['banana', 'berries'], berries: ['apple', 'banana'], avocado: ['hummus', 'feta'], hummus: ['avocado'], feta: ['parmesan', 'avocado'], parmesan: ['feta'],
   pb: ['almonds', 'peanuts'], almonds: ['peanuts', 'pb'], peanuts: ['almonds', 'pb'], lentils: ['chickpeas', 'blackbeans'], chickpeas: ['lentils', 'blackbeans'], blackbeans: ['lentils', 'chickpeas'],
-  veg: ['salad'], salad: ['veg'], honey: ['banana'], coconut: ['milk', 'soymilk'], passata: []
+  veg: ['salad'], salad: ['veg'], honey: ['banana'], coconut: ['milk', 'soymilk'], passata: [],
+  mango: ['pineapple', 'banana'], pineapple: ['mango', 'banana'], soyyog: ['yog', 'silken'], pork: ['chicken', 'beef', 'tofu'], squid: ['prawns', 'barra', 'tofu'], silken: ['tofu', 'soyyog'],
+  kimchi: ['salad'], mushrooms: ['veg'], bokchoy: ['veg', 'salad'], soba: ['noodles', 'pasta'], udon: ['noodles', 'rice']
 };
+const NOUN = { bread: 'wholegrain bread|bread|toast', wrap: 'wraps?|tortillas?', ricecake: 'rice cakes?', rice: 'jasmine rice|sticky rice|rice(?! noodle| paper| vinegar| cake)', quinoa: 'quinoa', pasta: 'pasta|orzo|spaghetti', noodles: 'rice noodles|glass noodles|noodles|vermicelli', soba: 'soba', udon: 'udon',
+  potato: 'potato(?:es)?', sweetpot: 'sweet potato(?:es)?', chicken: 'chicken', thigh: 'chicken thighs?|chicken', beef: 'beef mince|mince|beef', rump: 'steak|beef', pork: 'pork', salmon: 'salmon', barra: 'barramundi|fish', prawns: 'prawns?', squid: 'squid', tuna: 'tuna',
+  tofu: 'firm tofu|tofu', silken: 'silken tofu', tempeh: 'tempeh', tvp: 'TVP', egg: 'eggs?', eggwhite: 'egg whites?', cottage: 'cottage cheese', yog: 'Greek yoghurt|yoghurt', soyyog: 'soy yoghurt', milk: 'milk', soymilk: 'soy milk', whey: 'protein powder|protein', plantp: 'plant protein|protein',
+  lentils: 'lentils', chickpeas: 'chickpeas', blackbeans: 'black beans|beans', avocado: 'avocado', hummus: 'hummus', feta: 'feta', parmesan: 'parmesan', pb: 'peanut butter', almonds: 'almonds', peanuts: 'peanuts',
+  banana: 'bananas?', apple: 'apples?', berries: 'berries|blueberries|strawberries', mango: 'mango', pineapple: 'pineapple', veg: 'veg', salad: 'salad', bokchoy: 'bok choy', mushrooms: 'mushrooms' };
+const shortName = id => (FOOD[id] ? FOOD[id][0] : id).replace(/, (raw|cooked|dry)$/, '').replace(/^(cooked|dry|raw|lean|low-fat|high-protein|wholegrain) /, '');
+function rewriteHow(how, pairs) {     // keep the method in step with swapped ingredients
+  if (!pairs || !pairs.length) return how;
+  let t = how || ''; pairs.forEach(([a, b]) => { if (NOUN[a]) t = t.replace(new RegExp('\\b(' + NOUN[a] + ')\\b', 'gi'), m => { const w = shortName(b); return m[0] === m[0].toUpperCase() ? w[0].toUpperCase() + w.slice(1) : w; }); });
+  return 'Using ' + pairs.map(([a, b]) => shortName(b) + ' instead of ' + shortName(a)).join(', ') + '. ' + t;
+}
 const FOOD_TAG = id => (['chicken', 'thigh', 'beef', 'rump', 'pork'].includes(id) ? 'meat' : ['barra', 'salmon', 'smsalmon', 'tuna', 'prawns', 'squid'].includes(id) ? 'fish' : ['milk', 'yog', 'whey', 'egg', 'eggwhite', 'cottage', 'feta', 'parmesan'].includes(id) ? 'veg' : 'vegan');
 function swapItem(it, to) {         // same protein for protein foods, same energy for the rest
   if (!to || !FOOD[to] || to === it[0]) return it;
@@ -1283,7 +1299,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.17b';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.17c';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1480,6 +1496,25 @@ const radio = (name, value, label, cur) => `<input type="radio" name="${name}" i
 const field = (id, label, v, u, ph, mode) => `<div class="field"><label for="${id}">${label}</label><div class="with-unit"><input class="input" id="${id}" data-draft="1" inputmode="${mode || 'decimal'}" autocomplete="off" placeholder="${ph}" value="${esc(val(id, v))}"><span class="unit">${u}</span></div></div>`;
 const backBtn = (to, name) => `<button class="back" data-action="go" data-to="${to}" aria-label="Back to ${name}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>${name}</button>`;
 const slabTop = (left, back) => `${back || ''}<div class="slab-top"><span class="left">${left}${isExample() ? chip('', 'Example') : ''}</span>${syncChip()}</div>`;
+function lockEaten(plan, d, kcal, protein) {     // meals already eaten keep the portions you ate; later changes only re-portion what is left
+  const e = d.eaten || {}, snap = sl => (e[sl] && typeof e[sl] === 'object' && e[sl].k > 0 ? e[sl] : null);
+  if (!plan.meals.some(x => snap(x.slot))) return plan;
+  const done = [], open = [];
+  plan.meals.forEach(x => { const sn = snap(x.slot); if (!sn) { (e[x.slot] ? done : open).push(x); return; } if (Math.abs(sn.k - x.kcal) < 5) { done.push(x); return; }
+    const f = sn.k / x.kcal, items = x.items.map(([id, a]) => [id, isCount(id) ? a : Math.max(1, roundAmt(id, a * f))]); done.push(Object.assign({}, x, { items }, macrosOfItems(items), { kcal: sn.k, p: sn.p })); });
+  const eK = done.reduce((a, x) => a + x.kcal, 0), eP = done.reduce((a, x) => a + x.p, 0);
+  let rest = open;
+  if (open.length && kcal - eK > 100) { const sc = scaleMeals(open.map(x => [x.slot, x]), kcal - eK, Math.max(0, protein - eP)); rest = open.map((x, i) => Object.assign({}, x, sc[i])); }
+  const meals = plan.meals.map(x => done.find(y => y.slot === x.slot) || rest.find(y => y.slot === x.slot) || x);
+  return Object.assign({}, plan, { meals, total: meals.reduce((a, x) => ({ kcal: a.kcal + x.kcal, p: a.p + x.p, c: a.c + x.c, f: a.f + x.f }), { kcal: 0, p: 0, c: 0, f: 0 }) });
+}
+function ingList(x, date) {      // ingredients with a quiet Alternatives button that swaps one food for this meal only
+  const p = prof(), key = date + '|' + x.slot;
+  return '<ul>' + x.items.map(it => { const from = ((x.swapped || []).find(q => q[1] === it[0]) || [])[0] || it[0];
+    const al = x.slot === 'x' || x.mine ? [] : altsFor(from, it[1], p.diet, p.avoid).filter(a => a[0] !== it[0]), opts = (from !== it[0] ? [[from, null]] : []).concat(al.map(a => [a[0], a]));
+    const open = S.ui.ingAlt === key + '|' + from;
+    return `<li><span class="ing-row"><span>${esc(itemText(it))}</span>${opts.length ? `<button class="ing-alt" data-action="ing-alt" data-k="${esc(key + '|' + from)}" aria-expanded="${open}">${from !== it[0] ? 'Changed' : 'Alternatives'}</button>` : ''}</span>${open ? `<span class="ing-opts">${opts.map(([id, a]) => `<button class="chip-btn" data-action="ing-pick" data-date="${date}" data-slot="${x.slot}" data-meal="${esc(x.id)}" data-from="${from}" data-to="${id}">${a ? esc(itemText(a)) : 'Original: ' + esc(shortName(id))}</button>`).join('')}</span>` : ''}</li>`; }).join('') + '</ul>';
+}
 function itemText(it) {
   const f = FOOD[it[0]], u = f[1], amt = it[1];
   if (u === 'g' || u === 'ml') return amt + ' ' + u + ' ' + f[0];
@@ -1500,7 +1535,7 @@ function viewToday() {
   const t = targetsOf(p, days, today), tp = todayPlan(), rd = readinessOf(days, today);
   const rcT = isExample() ? null : recoveryOf(days, today, p), ease = rcT && rcT.zone === 'red' && p.goal === 'loss' && !t.dietBreak ? rnd((t.tdee - t.avg) * 0.5, 10) : 0;
   const m = macrosFor((tp.type === 'train' ? t.trainK : t.restK) + ease, t);
-  const plan = mealPlanFor(today, m.kcal, m.p, p.diet, swapsFor(today, d), p.avoid, p.foodSwap, p.cuisine);
+  const plan = lockEaten(mealPlanFor(today, m.kcal, m.p, p.diet, swapsFor(today, d), p.avoid, p.foodSwap, p.cuisine), d, m.kcal, m.p);
   const eaten = plan.meals.filter(x => d.eaten && d.eaten[x.slot]);
   const eK = eaten.reduce((a, x) => a + x.kcal, 0), eP = eaten.reduce((a, x) => a + x.p, 0);
   const pace = t.dietBreak ? 'diet-break week, eating at maintenance' : p.goal === 'muscle' ? 'lean gain, about ' + Math.abs(t.weeklyKg).toFixed(2) + ' kg a week' : t.weeklyKg >= 0.05 ? 'about ' + t.weeklyKg.toFixed(1) + ' kg a week' : 'holding weight';
@@ -1814,10 +1849,10 @@ function fxBox() {
 const QUICK = [['Coffee with milk', 60, 3], ['Protein bar', 200, 20], ['Banana', 105, 1], ['Chocolate bar', 230, 3], ['Slice of pizza', 285, 12], ['Burger meal', 950, 35], ['Sushi roll, 8 pieces', 350, 12], ['Chicken kebab', 700, 40], ['Beer, 375 ml', 150, 1], ['Glass of wine', 125, 0], ['Bubble tea', 300, 2], ['Muffin', 420, 6]];
 const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack', s2: 'Second snack', x: 'Top-up' };
 function eatCard(plan, d, m) {
-  const rows = plan.meals.map(x => `<li class="row"><input type="checkbox" class="check" id="meal-${x.slot}" data-change="eaten" data-slot="${x.slot}"${d.eaten && d.eaten[x.slot] ? ' checked' : ''}><div>
+  const rows = plan.meals.map(x => `<li class="row"><input type="checkbox" class="check" id="meal-${x.slot}" data-change="eaten" data-slot="${x.slot}" data-k="${x.kcal}" data-p="${x.p}"${d.eaten && d.eaten[x.slot] ? ' checked' : ''}><div>
     <div class="meal-top"><label class="ex-name" for="meal-${x.slot}">${esc(x.name)}</label><span class="mt-btns">${x.id && x.id !== 'boost' ? `<button class="btn quiet sm fav${FAV_MEALS.has(x.id) ? ' on' : ''}" data-action="fav" data-id="${x.id}" aria-pressed="${FAV_MEALS.has(x.id)}" aria-label="Favourite ${esc(x.name)}">${FAV_MEALS.has(x.id) ? '★' : '☆'}</button>` : ''}${x.slot === 'x' || x.slot === 's2' ? '' : `<button class="btn quiet sm" data-action="swap" data-slot="${x.slot}" aria-label="Swap ${SLOT[x.slot].toLowerCase()}">Swap</button>`}</span></div>
     <div class="ex-dose"><span class="meal-time">${mealTimes(prof())[x.slot] || ''}</span> · ${SLOT[x.slot]} · ${fmtE(x.kcal)} ${unit()} · ${x.p} g protein</div>
-    <details class="recipe"><summary>Ingredients, swaps and method</summary><ul>${x.items.map(it => { const al = altsFor(it[0], it[1], prof().diet, prof().avoid); return `<li>${esc(itemText(it))}${al.length ? `<span class="alt"><b>or</b> ${al.map(a => esc(itemText(a))).join(' · ')}</span>` : ''}</li>`; }).join('')}</ul><p>${esc(x.how)}</p><p class="macro">Carbs ${x.c} g, fat ${x.f} g</p></details></div></li>`).join('');
+    <details class="recipe"${S.ui.ingAlt && S.ui.ingAlt.startsWith(todayStr() + '|' + x.slot + '|') ? ' open' : ''}><summary>Ingredients, swaps and method</summary>${ingList(x, todayStr())}<p>${esc(x.how)}</p><p class="macro">Carbs ${x.c} g, fat ${x.f} g</p></details></div></li>`).join('');
   const ex = d.extra || [], xk = ex.reduce((a, x) => a + (x.k || 0), 0), xp = ex.reduce((a, x) => a + (x.p || 0), 0);
   const ek = plan.meals.filter(x => d.eaten && d.eaten[x.slot]).reduce((a, x) => a + x.kcal, 0) + xk, epr = plan.meals.filter(x => d.eaten && d.eaten[x.slot]).reduce((a, x) => a + x.p, 0) + xp, left = m.kcal - ek;
   const later = plan.meals.filter(x => !(d.eaten && d.eaten[x.slot])).reduce((a, x) => a + x.kcal, 0);
@@ -2253,7 +2288,7 @@ function viewMenu() {
   const rows = MSLOT.map(([sl, name]) => { const x = plan.meals.find(z => z.slot === sl); if (!x) return '';
     return `<li class="row" style="display:block"><div class="meal-top"><span class="ex-name">${esc(x.name)}</span>${x.mine ? chip('good', 'My dish') : ''}<span class="mt-btns">${x.id && x.id !== 'boost' ? `<button class="btn quiet sm fav${FAV_MEALS.has(x.id) ? ' on' : ''}" data-action="fav" data-id="${x.id}" aria-pressed="${FAV_MEALS.has(x.id)}" aria-label="Favourite ${esc(x.name)}">${FAV_MEALS.has(x.id) ? '★' : '☆'}</button>` : ''}<button class="btn quiet sm" data-action="menu-swap" data-date="${date}" data-slot="${sl}">Swap</button></span></div>
       <div class="ex-dose">${name} · ${fmtE(x.kcal)} ${unit()} · ${x.p} g protein</div>
-      <details class="recipe"><summary>Ingredients and method</summary><ul>${x.items.map(it => `<li>${esc(itemText(it))}</li>`).join('')}</ul><p>${esc(x.how || '')}</p></details>
+      <details class="recipe"${S.ui.ingAlt && S.ui.ingAlt.startsWith(date + '|' + sl + '|') ? ' open' : ''}><summary>Ingredients and method</summary>${ingList(x, date)}<p>${esc(x.how || '')}</p></details>
       <div class="field" style="margin-top:6px"><label for="same-${sl}">Make it same as</label><select class="input" id="same-${sl}" data-change="menu-same" data-date="${date}" data-slot="${sl}"><option value="">Choose a day</option>${dates.filter(z => z !== date).map(z => `<option value="${z}">${esc(lab(z))}: ${esc(((allMeals().find(mm => mm.id === (mn.picks[z] || {})[sl])) || {}).name || '')}</option>`).join('')}</select></div></li>`; }).join('');
   const done = mn.confirmed;
   return `<header class="slab small">${slabTop('<span>Step 1 of 3</span>', backBtn('grocery', 'Shop'))}<h1 class="call">This week’s menu</h1><p class="slab-sub">Pick what you’ll eat ${esc(lab(dates[0]))} to ${esc(lab(dates[6]))}. Swap anything, or copy a meal from another day. Portions fit your targets automatically.</p></header>
@@ -3047,6 +3082,9 @@ const actions = {
     if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: name }).catch(() => {}); else { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
   },
   'fav': el => { if (guard()) return; const id = el.dataset.id, l = (stateView().favMeals || []).filter(x => x !== id), on = !FAV_MEALS.has(id); if (on) l.push(id); S.state = Object.assign({}, S.state, { favMeals: l }); persistState(); setFavMeals(l); render(); toast(on ? 'Favourite saved. It will come up more often.' : 'Removed from favourites.'); },
+  'ing-alt': el => { S.ui.ingAlt = S.ui.ingAlt === el.dataset.k ? null : el.dataset.k; render(); },
+  'ing-pick': el => { if (guard()) return; const { date, slot, meal, from, to } = el.dataset, d = S.days[date] || {}, ms = Object.assign({}, d.mealSwap), ing = Object.assign({}, ms.ing), own = ing[slot] && ing[slot].meal === meal ? Object.assign({}, ing[slot].sw) : {};
+    own[from] = to; ing[slot] = { meal, sw: own }; ms.ing = ing; S.ui.ingAlt = null; saveDay(date, { mealSwap: ms }); toast(to === from ? 'Back to ' + shortName(from) + '.' : 'Using ' + shortName(to) + '. Portions and calories updated.'); },
   'menu-swap': el => { if (guard()) return; ensureMenu(groceryAhead()); menuSwap(el.dataset.date, el.dataset.slot); },
   'menu-next': () => { S.ui.menuDay = Math.min(6, (S.ui.menuDay || 0) + 1); render(); const m = document.getElementById('main'); if (m) m.scrollTop = 0; },
   'menu-confirm': () => { if (guard()) return; const mn = Object.assign({}, ensureMenu(groceryAhead()), { confirmed: true }); S.state = Object.assign({}, S.state, { menu: mn }); persistState(); toast('Menu set. Here is your grocery list.'); go('grocery'); },
@@ -3168,7 +3206,7 @@ const changes = {
     const best = list.filter(x => x && x.r > 0).sort((a, b) => (e1rm(b.w || 0, b.r) - e1rm(a.w || 0, a.r)) || (b.r - a.r))[0], lifts = Object.assign({}, d.lifts); if (best) lifts[slot] = { w: best.w || 0, r: best.r }; saveDay(today, { sets: all, lifts }, true); },
   'ex-done': el => { if (isExample()) { el.checked = !el.checked; guard(); return; } const today = todayStr(), d = S.days[today] || {}, dn = Object.assign({}, d.exDone); dn[el.dataset.slot] = el.checked; saveDay(today, { exDone: dn }, true); },
   lift: el => { if (isExample()) { el.value = ''; guard(); return; } const today = todayStr(), d = S.days[today] || {}, lifts = Object.assign({}, d.lifts), s = el.dataset.slot, v = parseFloat((el.value || '').replace(',', '.')); lifts[s] = Object.assign({}, lifts[s]); lifts[s][el.dataset.k] = isFinite(v) && v > 0 && v < 1000 ? v : 0; saveDay(today, { lifts }, true); },
-  eaten: el => { if (isExample()) { el.checked = !el.checked; guard(); return; } const today = todayStr(), d = S.days[today] || {}, eaten = Object.assign({}, d.eaten); eaten[el.dataset.slot] = el.checked; saveDay(today, { eaten }); }
+  eaten: el => { if (isExample()) { el.checked = !el.checked; guard(); return; } const today = todayStr(), d = S.days[today] || {}, eaten = Object.assign({}, d.eaten); eaten[el.dataset.slot] = el.checked ? { k: +el.dataset.k || 0, p: +el.dataset.p || 0 } : false; saveDay(today, { eaten }); }
 };
 document.addEventListener('click', e => {
   const nav = e.target.closest('.nav a'); if (nav) { e.preventDefault(); go(nav.dataset.tab); return; }
