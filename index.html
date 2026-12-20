@@ -1305,7 +1305,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.20a';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.20b';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1886,8 +1886,8 @@ function eatCard(plan, d, m) {
       ${fxBox()}
       <p class="legend" style="margin-top:10px">Or a quick pick</p>
       <div class="quick">${QUICK.map((q, k) => `<button class="btn" data-action="food-quick" data-k="${k}">${esc(q[0])} · ${fmtE(q[1])}</button>`).join('')}</div>
-      <p class="legend" style="margin-top:10px">Or type it in</p>
-      <div class="grid3">${field('fx-name', 'What', '', '', 'e.g. Lunch out', 'text')}${field('fx-k', 'Energy', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
+      <p class="legend" style="margin-top:10px">Custom</p>
+      <div class="grid2">${field('fx-name', 'Item', '', '', 'e.g. Lunch', 'text')}${field('fx-gr', 'Grams', '', 'g', 'optional', 'numeric')}${field('fx-k', unit() === 'kJ' ? 'kJ' : 'Cal', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
       <div class="actions"><button class="btn primary" data-action="food-add">Add</button></div></details>
     ${ex.length ? `<ul class="extra-list">${ex.map((x, k) => `<li><span>${esc(x.n)}</span><span>${fmtE(x.k)} ${unit()} · ${x.p} g <button class="btn quiet sm" data-action="food-del" data-k="${k}" aria-label="Remove ${esc(x.n)}">✕</button></span></li>`).join('')}</ul>` : ''}
     <p class="remain">${left >= 0 ? fmtE(left) + ' ' + unit() + ' left today' : fmtE(-left) + ' ' + unit() + ' over today'} · ${m.p - epr > 0 ? (m.p - epr) + ' g protein left' : 'protein done'}</p>${advice ? `<p class="note">${esc(advice)}</p>` : ''}`;
@@ -3175,8 +3175,8 @@ const actions = {
   'hint-x': el => { const u = uiPref(); u.hint = el.dataset.k; try { localStorage.setItem(UI_KEY, JSON.stringify(u)); } catch (e) { /* blocked */ } render(); },
   'timer-stop': () => stopTimer(), 'timer-add': () => { timerEnd += 30000; tickTimer(); },
   'food-quick': el => { if (guard()) return; const q = QUICK[+el.dataset.k]; addFood(q[0], q[1], q[2]); },
-  'food-add': () => { if (guard()) return; const n = (document.getElementById('fx-name').value || '').trim() || 'Something else', kv = num('fx-k', 1, unit() === 'kJ' ? 20000 : 5000), pv = num('fx-p', 0, 300);
-    if (kv == null || Number.isNaN(kv)) { toast('Add the energy first.'); return; } clearDraft(['fx-']); S.ui.fxPick = null; S.ui.fxOff = null; addFood(n.slice(0, 40), unit() === 'kJ' ? kv / KJ : kv, pv && !Number.isNaN(pv) ? pv : 0); },
+  'food-add': () => { if (guard()) return; const gr = num('fx-gr', 1, 5000), n = ((document.getElementById('fx-name').value || '').trim() || 'Something else').slice(0, 40) + (gr && !Number.isNaN(gr) ? ', ' + Math.round(gr) + ' g' : ''), kv = num('fx-k', 1, unit() === 'kJ' ? 20000 : 5000), pv = num('fx-p', 0, 300);
+    if (kv == null || Number.isNaN(kv)) { toast('Add the energy first.'); return; } clearDraft(['fx-']); S.ui.fxPick = null; S.ui.fxOff = null; addFood(n, unit() === 'kJ' ? kv / KJ : kv, pv && !Number.isNaN(pv) ? pv : 0); },
   'food-del': el => { const today = todayStr(), d = S.days[today] || {}, ex = (d.extra || []).slice(); ex.splice(+el.dataset.k, 1); saveDay(today, { extra: ex }); },
   'coach-send': askCoach,
   'ai-save': () => { const k = (document.getElementById('ai-key').value || '').trim(), cfg = aiCfg(); if (k) { if (!/^sk-ant-/.test(k)) { toast('That does not look like an Anthropic key (sk-ant-…).'); return; } cfg.key = k; } cfg.model = S.draft.aimodel || cfg.model || AI_MODELS[0][0]; try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (e) { /* blocked */ } S.ui.aiset = false; toast(cfg.key ? 'Coach ready.' : 'Saved.'); render(); },
