@@ -1305,7 +1305,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.17g';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.20a';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -3176,7 +3176,7 @@ const actions = {
   'timer-stop': () => stopTimer(), 'timer-add': () => { timerEnd += 30000; tickTimer(); },
   'food-quick': el => { if (guard()) return; const q = QUICK[+el.dataset.k]; addFood(q[0], q[1], q[2]); },
   'food-add': () => { if (guard()) return; const n = (document.getElementById('fx-name').value || '').trim() || 'Something else', kv = num('fx-k', 1, unit() === 'kJ' ? 20000 : 5000), pv = num('fx-p', 0, 300);
-    if (kv == null || Number.isNaN(kv)) { toast('Add the energy first.'); return; } addFood(n.slice(0, 40), unit() === 'kJ' ? kv / KJ : kv, pv && !Number.isNaN(pv) ? pv : 0); clearDraft(['fx-']); },
+    if (kv == null || Number.isNaN(kv)) { toast('Add the energy first.'); return; } clearDraft(['fx-']); S.ui.fxPick = null; S.ui.fxOff = null; addFood(n.slice(0, 40), unit() === 'kJ' ? kv / KJ : kv, pv && !Number.isNaN(pv) ? pv : 0); },
   'food-del': el => { const today = todayStr(), d = S.days[today] || {}, ex = (d.extra || []).slice(); ex.splice(+el.dataset.k, 1); saveDay(today, { extra: ex }); },
   'coach-send': askCoach,
   'ai-save': () => { const k = (document.getElementById('ai-key').value || '').trim(), cfg = aiCfg(); if (k) { if (!/^sk-ant-/.test(k)) { toast('That does not look like an Anthropic key (sk-ant-…).'); return; } cfg.key = k; } cfg.model = S.draft.aimodel || cfg.model || AI_MODELS[0][0]; try { localStorage.setItem(AI_KEY, JSON.stringify(cfg)); } catch (e) { /* blocked */ } S.ui.aiset = false; toast(cfg.key ? 'Coach ready.' : 'Saved.'); render(); },
@@ -3192,7 +3192,7 @@ const actions = {
   'label-photo': () => { if (guard()) return; const inp = document.getElementById('label-file'); inp.value = ''; inp.click(); },
   'bc-look': () => { const el = document.getElementById('fx-code'); useBarcode(el ? el.value : ''); },
   'fx-pick': el => { const f = fxResults()[+el.dataset.k]; if (!f) return; S.ui.fxPick = f; S.draft['fx-g'] = String(f.g); render(); const g = document.getElementById('fx-g'); if (g) g.focus(); },
-  'fx-add-g': () => { if (guard()) return; const f = S.ui.fxPick, g = num('fx-g', 1, 3000); if (!f || g == null || Number.isNaN(g)) { toast('Enter how many grams.'); return; } addFood(f.n + ', ' + Math.round(g) + ' g', f.k * g / 100, f.p * g / 100); S.ui.fxPick = null; S.draft['fx-q'] = ''; delete S.draft['fx-g']; },
+  'fx-add-g': () => { if (guard()) return; const f = S.ui.fxPick, g = num('fx-g', 1, 3000); if (!f || g == null || Number.isNaN(g)) { toast('Enter how many grams.'); return; } S.ui.fxPick = null; S.ui.fxOff = null; S.draft['fx-q'] = ''; delete S.draft['fx-g']; addFood(f.n + ', ' + Math.round(g) + ' g', f.k * g / 100, f.p * g / 100); const q = document.getElementById('fx-q'); if (q) q.value = ''; },   // empty search, ready for the next food
   'fx-off': async () => { const q = (S.draft['fx-q'] || '').trim(); if (q.length < 2 || S.ui.fxBusy) return; S.ui.fxBusy = true; render();
     try { const list = await searchOFF(q); S.ui.fxOff = { q, list }; if (!list.length) toast('No products found. Try the brand and product name.'); } catch (e) { toast('Could not reach the product database. Check your connection.'); }
     S.ui.fxBusy = false; render(); },
