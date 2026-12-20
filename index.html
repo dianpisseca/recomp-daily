@@ -1305,7 +1305,7 @@ function periodsOf(mode, today, upto) {       // the bars and table rows for a v
 /*ENGINE-END*/
 
 /* ---------- app state ---------- */
-const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.20b';
+const LS_KEY = 'recomp-daily-v1', VERSION = '2026.12.20c';
 const HOSTED = !!(window.claude && typeof window.claude.use === 'function');      // inside Claude: private cloud storage and the coach. On its own: everything stays on the device.
 const DEVICE = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent) ? 'phone' : 'device';
 const S = { tab: 'today', profile: null, state: { pointer: 0, lifts: {}, updatedAt: 0 }, days: {}, sync: 'pending', ai: null, aiImages: false, imgMax: 4,
@@ -1863,13 +1863,13 @@ async function useBarcode(code) {
 function fxBox() {
   const pick = S.ui.fxPick, res = fxResults(), q = S.draft['fx-q'] || '';
   const rec = recentFoods();
-  return `${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
-    <div class="actions" style="margin-top:8px"><button class="btn" data-action="meal-photo">${S.ui.labelBusy === 'meal' ? 'Looking…' : 'Photo of my meal'}</button><button class="btn" data-action="label-photo">${S.ui.labelBusy === true ? 'Reading…' : 'Photo of the label'}</button><input type="file" id="meal-file" accept="image/*" hidden><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" hidden>
-    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div>` : ''}
-    <div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
+  return `<div class="field" style="margin-top:8px"><label for="fx-q">Search a food or an Australian product</label><input class="input" id="fx-q" data-draft="1" autocomplete="off" autocapitalize="none" placeholder="e.g. mandarin, tim tam, chobani" value="${esc(q)}"></div>
     <div class="fx-res" id="fx-res">${res.map((f, k) => `<button class="btn" data-action="fx-pick" data-k="${k}"><span>${esc(f.n)}</span><small>${Math.round(f.k)} kcal · ${Math.round(f.p)} g protein /100 g</small></button>`).join('')}</div>
     ${q.length >= 2 ? `<div class="actions" style="margin-top:0"><button class="btn quiet sm" data-action="fx-off">${S.ui.fxBusy ? 'Searching…' : 'Search Australian products online'}</button></div>` : ''}
-    ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : pick.src === 'label' ? ' · read from your photo, check it' : pick.src === 'meal' ? ' · AI estimate from your photo, usually within 20 to 30%: adjust the grams if you know them' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}`;
+    ${pick ? `<div class="grid2" style="margin-top:8px"><div><p class="ex-name">${esc(pick.n)}</p><p class="note">${Math.round(pick.k)} kcal, ${Math.round(pick.p)} g protein per 100 g${pick.src === 'off' ? ' · from Open Food Facts, check the label' : pick.src === 'label' ? ' · read from your photo, check it' : pick.src === 'meal' ? ' · AI estimate from your photo, usually within 20 to 30%: adjust the grams if you know them' : ''}</p></div>${field('fx-g', 'How much', pick.g, 'g', '100', 'numeric')}</div><div class="actions"><button class="btn primary" data-action="fx-add-g">Add</button></div>` : ''}
+    ${rec.length ? `<p class="legend" style="margin-top:8px">Your usuals</p><div class="quick">${rec.map((f, k) => `<button class="btn" data-action="food-again" data-k="${k}">${esc(f.n)} · ${fmtE(f.k)}</button>`).join('')}</div>` : ''}
+    <div class="actions" style="margin-top:14px"><button class="btn" data-action="meal-photo">${S.ui.labelBusy === 'meal' ? 'Looking…' : 'Photo of my meal'}</button><button class="btn" data-action="label-photo">${S.ui.labelBusy === true ? 'Reading…' : 'Photo of the label'}</button><input type="file" id="meal-file" accept="image/*" hidden><button class="btn" data-action="bc-scan">Type a barcode</button></div><input type="file" id="label-file" accept="image/*" hidden>
+    ${S.ui.bcType ? `<div class="grid2" style="margin-top:6px">${field('fx-code', 'Barcode number', '', '', 'tap, then Scan Text', 'text')}<div class="actions" style="align-self:end"><button class="btn primary" data-action="bc-look">Look up</button></div></div>` : ''}`;
 }
 const QUICK = [['Coffee with milk', 60, 3], ['Protein bar', 200, 20], ['Banana', 105, 1], ['Chocolate bar', 230, 3], ['Slice of pizza', 285, 12], ['Burger meal', 950, 35], ['Sushi roll, 8 pieces', 350, 12], ['Chicken kebab', 700, 40], ['Beer, 375 ml', 150, 1], ['Glass of wine', 125, 0], ['Bubble tea', 300, 2], ['Muffin', 420, 6]];
 const SLOT = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack', s2: 'Second snack', x: 'Top-up' };
@@ -1884,8 +1884,6 @@ function eatCard(plan, d, m) {
   const advice = !xk ? '' : left < 0 ? 'You are ' + fmtE(-left) + ' ' + unit() + ' over today. No need to make it up by starving tomorrow: just get back on plan.' : later > left + 50 ? 'Your remaining meals come to ' + fmtE(later) + ': trim about ' + fmtE(later - left) + ' ' + unit() + ', e.g. skip the snack or halve the carbs at dinner, and keep the protein.' : 'Still on track for today.';
   const addCard = `<details class="recipe" data-ui="addfood"${S.ui.addfood ? ' open' : ''}><summary>Add something else you ate</summary>
       ${fxBox()}
-      <p class="legend" style="margin-top:10px">Or a quick pick</p>
-      <div class="quick">${QUICK.map((q, k) => `<button class="btn" data-action="food-quick" data-k="${k}">${esc(q[0])} · ${fmtE(q[1])}</button>`).join('')}</div>
       <p class="legend" style="margin-top:10px">Custom</p>
       <div class="grid2">${field('fx-name', 'Item', '', '', 'e.g. Lunch', 'text')}${field('fx-gr', 'Grams', '', 'g', 'optional', 'numeric')}${field('fx-k', unit() === 'kJ' ? 'kJ' : 'Cal', '', unit(), '400', 'numeric')}${field('fx-p', 'Protein', '', 'g', '20', 'numeric')}</div>
       <div class="actions"><button class="btn primary" data-action="food-add">Add</button></div></details>
@@ -1895,7 +1893,7 @@ function eatCard(plan, d, m) {
 
     <ul class="rows">${rows}</ul>
     ${addCard}
-    <p class="note" style="margin-top:10px">${prof().window && prof().window !== 'none' ? 'Eating window ' + hm(WINDOWS[prof().window][0]) + ' to ' + hm(WINDOWS[prof().window][1]) + '. Water, black coffee and tea are fine outside it. ' : ''}${prof().carbs === 'lower' ? 'Lower carb: use the swaps to trade bread, rice or fruit for the other options and extra vegetables. ' : ''}Target ${fmtE(m.kcal)} ${unit()}: protein ${m.p} g, carbs ${m.c} g, fat ${m.f} g. Weights are raw unless the label says cooked. Salt, spices, soy sauce and lemon are free. No recipe uses pork.</p></section>`;
+    <p class="note" style="margin-top:10px">${prof().window && prof().window !== 'none' ? 'Eating window ' + hm(WINDOWS[prof().window][0]) + ' to ' + hm(WINDOWS[prof().window][1]) + '. Water, black coffee and tea are fine outside it. ' : ''}${prof().carbs === 'lower' ? 'Lower carb: use the swaps to trade bread, rice or fruit for the other options and extra vegetables. ' : ''}Target ${fmtE(m.kcal)} ${unit()}: protein ${m.p} g, carbs ${m.c} g, fat ${m.f} g. Weights are raw unless the label says cooked. Salt, spices, soy sauce and lemon are free.</p></section>`;
 }
 
 /* ---------- Week ---------- */
